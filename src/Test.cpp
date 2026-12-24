@@ -15,6 +15,8 @@ static bool g_keys = false;
 static bool g_last = false;
 // only the lock with this name
 static std::string g_only;
+// brings the player to a chest in an empty hut and leaves the lock to them
+static bool g_demo = false;
 static bool On() {
   static const bool on = [] {
     char v[80] = {};
@@ -22,6 +24,7 @@ static bool On() {
     g_keys = !strcmp(v, "keys");
     g_last = !strcmp(v, "last");
     if (!strncmp(v, "lock=", 5)) g_only = v + 5;
+    g_demo = !strcmp(v, "demo");
     return found;
   }();
   return on;
@@ -64,7 +67,8 @@ void __fastcall LoadSavegame_h(void* self, void* edx, int slot, int world) {
   g_load++;
   g_left = false;
   g_leaving = 0;
-  Next(T_FIND);
+  // the demo leaves the player alone after the first load
+  Next(g_demo && g_load > 1 ? T_END : T_FIND);
 }
 
 void Test_OnFrame() {
@@ -102,6 +106,11 @@ void Test_OnFrame() {
     const zVEC3 here = p->GetPositionWorld();
     std::sort(all.begin(), all.end(), [&](oCMobLockable* a, oCMobLockable* b) { return (a->GetPositionWorld() - here).Length() < (b->GetPositionWorld() - here).Length(); });
     if (!g_only.empty()) std::erase_if(all, [](oCMobLockable* m) { const char* n = m->GetObjectName().ToChar(); return !n || g_only != n; });
+    if (g_demo) {
+      const zVEC3 hut(-54714, -172, -116309);
+      std::sort(all.begin(), all.end(), [&](oCMobLockable* a, oCMobLockable* b) { return (a->GetPositionWorld() - hut).Length() < (b->GetPositionWorld() - hut).Length(); });
+      ogame->SetTime(ogame->GetWorldTimer()->GetDay(), 12, 0);
+    }
     int doors = 0, chests = 0;
     std::vector<oCMobLockable*> few;
     for (oCMobLockable* m : all) {
@@ -144,7 +153,7 @@ void Test_OnFrame() {
       }
       return;
     }
-    SetDifficulty(g_load % 2 == 0 ? MEDIUM : EASY);
+    if (!g_demo) SetDifficulty(g_load % 2 == 0 ? MEDIUM : EASY);
     zVEC3 place;
     p->SetCollDet(FALSE);
     // oCMobInter::ScanIdealPositions
@@ -155,6 +164,7 @@ void Test_OnFrame() {
     if (g_frames < 100 || !g_only.empty()) return;
     p->SetHeadingAtWorld(m->GetPositionWorld());
     p->SetFocusVob(m);
+    if (g_demo) { Log("DEMO ready, the lock has %d moves", m->pickLockStr.Length()); Next(T_END); return; }
     Log("TEST lock %d: %s, combination %s, key '%s', can open: %d", g_load, m->_GetClassDef()->className.ToChar(), m->pickLockStr.ToChar(),
         m->keyInstance.ToChar() ? m->keyInstance.ToChar() : "", m->CanInteractWith(p));
     zVEC3 there, here = p->GetPositionWorld();
@@ -218,7 +228,7 @@ static void PlayWithKeys(LockGame& g, int step, float realMove, bool realTurning
 }
 
 void Test_Play(oCMobLockable* mob, float& move, bool& turning) {
-  if (!On() || g_at >= g_locks.size() || mob != g_locks[g_at]) return;
+  if (!On() || g_demo || g_at >= g_locks.size() || mob != g_locks[g_at]) return;
   LockGame& g = Game();
   const float oldMove = move;
   const bool oldTurning = turning;
