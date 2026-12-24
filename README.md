@@ -1,5 +1,7 @@
 # archolos-lockpick
 
+Also on [Nexus Mods](https://www.nexusmods.com/gothic2/mods/192).
+
 Union plugin for *The Chronicles of Myrtana: Archolos*: locks are picked by feeling for the right angle, like in Skyrim, instead of
 remembering a row of "left" and "right".
 
