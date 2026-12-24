@@ -15,7 +15,7 @@
 #include "Draw.h"
 #include "Lockpick.h"
 
-#define ZLP_VERSION "1.1.0"
+#define ZLP_VERSION "1.1.1"
 
 HOOKSPACE(zLockpick, GetGameVersion() == Engine_G2A);
 
@@ -23,6 +23,17 @@ namespace Gothic_II_Addon {
 
 template <class T> static T& Field(void* o, int offset) { return *(T*)((char*)o + offset); }
 template <class R, class... A> static R Virtual(void* o, int offset, A... a) { return ((R(__thiscall*)(void*, A...))(*(char***)o)[offset / 4])(o, a...); }
+
+// A copy of the virtual functions of an object, to replace some of them. The entry in front of the first function says which class the
+// object has. Other plugins ask for it with dynamic_cast, and without it the game ends with a runtime error.
+struct FunctionTable {
+  static constexpr int kSize = 64;
+  void* entries[kSize + 1];
+  void** Of(void* object) {
+    memcpy(entries, *(void***)object - 1, sizeof(entries));
+    return entries + 1;
+  }
+};
 
 // oCMobLockable +234: bit 0 locked, bit 1 opens by itself, the rest counts the correct moves. +238 key, +24C combination
 static int& Bits(oCMobLockable* m) { return Field<int>(m, 0x234); }
@@ -149,8 +160,8 @@ void __fastcall Interact_h(oCMobLockable*, void*, oCNpc*, int, int, int, int, in
 static auto Hook_Interact = Union::CreateHook((void*)0x00723CF0, &Interact_h, Union::HookType::Hook_Detours);
 
 static void Open(oCMobLockable* mob, oCNpc* npc) {
-  static void* table[64];
-  memcpy(table, *(void***)zinput, sizeof(table));
+  static FunctionTable copy;
+  void** table = copy.Of(zinput);
   table[3] = (void*)&AlwaysToggled;
   void** original = *(void***)zinput;
 
@@ -263,12 +274,12 @@ static void __fastcall Blit_h(void* view, void*) {
 
 static void PrepareView() {
   // a view of its own, in which only the drawing of the background is replaced
-  static void* table[64];
+  static FunctionTable copy;
   g_view = new zCView(0, 0, 8192, 8192);
-  void*** object = (void***)g_view;
-  memcpy(table, *object, sizeof(table));
-  for (void*& f : table) if (f == (void*)0x007A63C0) f = (void*)&Blit_h;
-  *object = table;
+  void** table = copy.Of(g_view);
+  // zCView::Blit. By its place and not by its address: other plugins may have put a function of their own there
+  table[10] = (void*)&Blit_h;
+  *(void***)g_view = table;
   g_view->SetFont("FONT_OLD_10_WHITE_HI.TGA");
 }
 
