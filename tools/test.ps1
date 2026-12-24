@@ -3,8 +3,9 @@
 #   tools\test.ps1 [-Slot 17] [-Locks 12]
 #   -Keys: with the real mouse and keyboard. The game window needs the focus
 #   -Last: the player only has the one pick of the save, and it breaks
+#   -Lock NAME: only this lock, for example DAGOBERT_CHEST
 # Exit code 0 = every lock behaved as expected.
-param([switch]$Keys, [switch]$Last, [int]$Slot = 17, [int]$Locks = 12, [int]$TimeoutSec = 500)
+param([string]$Lock, [switch]$Keys, [switch]$Last, [int]$Slot = 17, [int]$Locks = 12, [int]$TimeoutSec = 500)
 . "$PSScriptRoot\common.ps1"
 $fastsave = Join-Path (Split-Path $Root -Parent) "archolos-fastsave"
 Assert-GameClosed
@@ -13,7 +14,7 @@ $before = if (Test-Path $PluginDll) { [IO.File]::ReadAllBytes($PluginDll) } else
 Copy-Item $BuildDll $PluginDll -Force
 $log = Join-Path $System "zLockpick.log"
 try {
-  $env:ZLOCKPICK_TEST = if ($Keys) { "keys" } elseif ($Last) { "last" } else { "1" }
+  $env:ZLOCKPICK_TEST = if ($Lock) { "lock=$Lock" } elseif ($Keys) { "keys" } elseif ($Last) { "last" } else { "1" }
   & "$fastsave\tools\selftest.ps1" -Commands $commands -Name "lockpick" -TimeoutSec $TimeoutSec
 }
 finally {

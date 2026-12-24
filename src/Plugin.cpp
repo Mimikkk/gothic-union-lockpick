@@ -182,6 +182,10 @@ static void Break(oCMobLockable* mob, oCNpc* npc) {
 
 static bool IsOurs(oCMobLockable* mob, oCNpc* npc) {
   if (!g_enabled || !npc || npc != oCNpc::player || !zinput || !parser || !Locked(mob) || mob->pickLockStr.Length() <= 0) return false;
+  // the lock of a gate that opens only when a spell unlocks it (script function Spell_Logic_PickLock). With a pick the lock would be
+  // open and the gate closed for good, so this one keeps the original 20 moves
+  const zSTRING& name = mob->GetObjectName();
+  if (name.ToChar() && !strcmp(name.ToChar(), "MG103_OPENGATE_CHEST")) return false;
   if (mob->keyInstance.Length() > 0 && npc->IsInInv(mob->keyInstance, 1)) return false;
   return Virtual<int>(mob, 0xF4, npc, 0) && PicksLeft(npc) > 0;
 }
@@ -291,8 +295,8 @@ void __fastcall Render_h(void* self, void* edx) {
     // code page 1250
     const char* level = g_difficulty == MEDIUM ? (pl ? "\x8Crednia" : "Medium") : (pl ? "\xA3" "atwa" : "Easy");
     Line(6350, pl ? "Mysz lub A/D: wytrych     W lub akcja: obr\xF3\xE6 zamek     S: odejd\x9F" : "Mouse or A/D: pick     W or action: turn the lock     S: leave", zCOLOR(230, 215, 180, alpha));
-    static const char* const names[2][3] = { { "simple", "solid", "masterly" }, { "prosty", "solidny", "mistrzowski" } };
-    static const zCOLOR colors[3] = { zCOLOR(150, 205, 140, 255), zCOLOR(235, 200, 110, 255), zCOLOR(235, 120, 90, 255) };
+    static const char* const names[2][4] = { { "simple", "solid", "masterly", "legendary" }, { "prosty", "solidny", "mistrzowski", "legendarny" } };
+    static const zCOLOR colors[4] = { zCOLOR(150, 205, 140, 255), zCOLOR(235, 200, 110, 255), zCOLOR(235, 120, 90, 255), zCOLOR(200, 130, 255, 255) };
     const int lock = LockLevel(g_moves);
     zCOLOR shade = colors[lock];
     shade.alpha = alpha;

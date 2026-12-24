@@ -15,24 +15,29 @@ static LockGame::Event Push(LockGame& g) {
   return LockGame::NOTHING;
 }
 
-// a careful player: tries a place shortly, reads from the turn how close it is, and moves on
+// a careful player: first tries places all over the range, then closer and closer around the one where the lock turned furthest
 static int PicksNeeded(Difficulty d, int steps, float breakChance) {
   LockGame g;
   g.NewLock(MakeSetup(d, steps, breakChance), rand() / (float)RAND_MAX);
   int picks = 1;
-  float place = -80, direction = 1, before = -1, width = 22;
-  for (int tries = 0; tries < 400; tries++) {
-    while (std::fabs(g.pick - place) > 0.01f) g.Step(0.016f, std::clamp(place - g.pick, -5.0f, 5.0f), false);
+  float best = 0, furthest = -1;
+  // true = open
+  auto attempt = [&](float place) {
+    place = std::clamp(place, -90.0f, 90.0f);
+    while (std::fabs(g.pick - place) > 0.01f || g.turn > 0) g.Step(0.016f, std::clamp(place - g.pick, -5.0f, 5.0f), false);
     LockGame::Event e = LockGame::NOTHING;
     do e = g.Step(0.016f, 0, true); while (e == LockGame::NOTHING);
     // it takes a moment to notice that the lock is stuck
     for (int i = 0; i < 19 && e == LockGame::STUCK; i++) if (g.Step(0.016f, 0, true) == LockGame::BROKEN) e = LockGame::BROKEN;
-    if (e == LockGame::OPEN) return picks;
+    if (e == LockGame::OPEN) return true;
+    if (g.Limit() > furthest) { furthest = g.Limit(); best = place; }
     if (e == LockGame::BROKEN) { picks++; g.NewPick(); }
-    const float reached = g.Limit();
-    if (reached < before) { direction = -direction; width = std::max(width * 0.5f, g.setup.zone * 0.9f); }
-    before = reached;
-    place = std::clamp(place + direction * width, -90.0f, 90.0f);
+    return false;
+  };
+  for (float place = -75; place <= 75; place += 25) if (attempt(place)) return picks;
+  for (float width = 12; width > 0.2f; width /= 1.8f) {
+    const float middle = best;
+    if (attempt(middle - width) || attempt(middle + width)) return picks;
   }
   return 999;
 }
@@ -58,8 +63,9 @@ int main() {
   Check(MakeSetup(EASY, 5, 0.5f).zone > MakeSetup(MEDIUM, 5, 0.5f).zone, "easy is easier");
   Check(MakeSetup(EASY, 2, 0.5f).zone > MakeSetup(EASY, 8, 0.5f).zone, "a long combination is harder");
   Check(MakeSetup(EASY, 9, 0.5f).zone > MakeSetup(MEDIUM, 9, 0.5f).zone, "easy is easier for the hardest lock too");
-  for (int moves = 1; moves < 12; moves++) Check(LockLevel(moves) <= LockLevel(moves + 1) && LockLevel(moves) >= 0 && LockLevel(moves) <= 2, "a longer combination is never called easier");
-  for (int d = 0; d < 2; d++) for (int steps : { 1, 3, 5, 7, 9 }) {
+  Check(MakeSetup(EASY, 65, 0.5f).zone < MakeSetup(MEDIUM, 9, 0.5f).zone, "legendary is harder than everything else");
+  for (int moves = 1; moves < 70; moves++) Check(LockLevel(moves) <= LockLevel(moves + 1) && LockLevel(moves) >= 0 && LockLevel(moves) <= 3, "a longer combination is never called easier");
+  for (int d = 0; d < 2; d++) for (int steps : { 1, 3, 5, 7, 9, 65 }) {
     int sum = 0, worst = 0;
     for (int i = 0; i < 2000; i++) { const int p = PicksNeeded((Difficulty)d, steps, 0.8f); sum += p; worst = std::max(worst, p); }
     printf("%s, %d steps: %.2f picks on average, at most %d\n", d ? "medium" : "easy", steps, sum / 2000.0, worst);

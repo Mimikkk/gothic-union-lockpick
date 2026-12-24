@@ -13,12 +13,15 @@ namespace Gothic_II_Addon {
 static bool g_keys = false;
 // the player only has the one pick of the save
 static bool g_last = false;
+// only the lock with this name
+static std::string g_only;
 static bool On() {
   static const bool on = [] {
-    char v[16] = {};
+    char v[80] = {};
     const bool found = GetEnvironmentVariableA("ZLOCKPICK_TEST", v, sizeof(v)) > 0;
     g_keys = !strcmp(v, "keys");
     g_last = !strcmp(v, "last");
+    if (!strncmp(v, "lock=", 5)) g_only = v + 5;
     return found;
   }();
   return on;
@@ -98,6 +101,7 @@ void Test_OnFrame() {
     // the nearest ones: far away the player could fall into another world
     const zVEC3 here = p->GetPositionWorld();
     std::sort(all.begin(), all.end(), [&](oCMobLockable* a, oCMobLockable* b) { return (a->GetPositionWorld() - here).Length() < (b->GetPositionWorld() - here).Length(); });
+    if (!g_only.empty()) std::erase_if(all, [](oCMobLockable* m) { const char* n = m->GetObjectName().ToChar(); return !n || g_only != n; });
     int doors = 0, chests = 0;
     std::vector<oCMobLockable*> few;
     for (oCMobLockable* m : all) {
@@ -106,7 +110,7 @@ void Test_OnFrame() {
     }
     g_locks.clear();
     g_at = 0;
-    if (g_load - 1 < (int)few.size()) g_locks.push_back(few[(g_load - 1) * 7 % few.size()]);
+    if (g_load - 1 < (int)few.size() || (!g_only.empty() && !few.empty())) g_locks.push_back(few[(g_load - 1) * 7 % few.size()]);
     g_world = name ? name : "";
     Log("TEST %d objects with locks, %d locked with a combination, %u to try", found.GetNum(), locked, (unsigned)g_locks.size());
     p->SetTalentSkill(5, 1);
@@ -117,6 +121,29 @@ void Test_OnFrame() {
     if (g_at >= g_locks.size()) { Log("TEST done"); Next(T_END); return; }
     if (g_frames < 60) return;
     oCMobLockable* m = g_locks[g_at];
+    if (!g_only.empty() && g_frames > 100) {
+      // like a person: turn with the mouse until the chest is in focus, then the action key
+      static float sign = 1, last = 0;
+      static int still = 0, pressed = 0;
+      if (Playing()) { Key(0x1D, false); g_picksBefore = Picks(); Next(T_LOOK); return; }
+      if (g_frames > 2200) { Log("TEST !!! the lock was not reached"); Next(T_END); return; }
+      if (pressed) { if (--pressed == 100) Key(0x1D, false); return; }
+      if (g_frames < 200 || g_frames % 2) return;
+      const zVEC3 to = m->GetPositionWorld() - p->GetPositionWorld(), at = p->GetAtVectorWorld();
+      const float off = atan2f(at[2] * to[0] - at[0] * to[2], at[0] * to[0] + at[2] * to[2]) * 57.3f;
+      if (g_frames % 60 == 0) {
+        if (last && fabsf(off) > fabsf(last) + 8) sign = -sign;
+        last = off;
+      }
+      if (fabsf(off) > 5) { still = 0; Mouse((int)(sign * (std::clamp(off * 0.6f, -14.0f, 14.0f) + (off > 0 ? 1 : -1)))); return; }
+      if (++still > 25) {
+        still = 0;
+        pressed = 112;
+        Log("TEST action key, in focus: %s", p->GetFocusVob() == m ? "the lock" : "something else");
+        Key(0x1D, true);
+      }
+      return;
+    }
     SetDifficulty(g_load % 2 == 0 ? MEDIUM : EASY);
     zVEC3 place;
     p->SetCollDet(FALSE);
@@ -125,7 +152,7 @@ void Test_OnFrame() {
     if (!m->GetFreePosition(p, place)) place = m->GetPositionWorld() + m->GetAtVectorWorld() * 120.0f;
     p->SetPositionWorld(place);
     p->SetCollDet(TRUE);
-    if (g_frames < 100) return;
+    if (g_frames < 100 || !g_only.empty()) return;
     p->SetHeadingAtWorld(m->GetPositionWorld());
     p->SetFocusVob(m);
     Log("TEST lock %d: %s, combination %s, key '%s', can open: %d", g_load, m->_GetClassDef()->className.ToChar(), m->pickLockStr.ToChar(),

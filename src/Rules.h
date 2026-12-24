@@ -24,6 +24,9 @@ struct LockSetup {
 
 // steps: moves that the combination of this lock would still need, after skill, spells and equipment
 // breakChance: how likely a wrong move breaks the pick in the original game, 0 to 1
+// A lock that nobody should open with a pick just like that. Dagobert's chest has 65 moves, all other chests have 9 or less
+inline constexpr int kLegendary = 15;
+
 inline LockSetup MakeSetup(Difficulty d, int steps, float breakChance) {
   if (steps <= 0) return { 180.0f, 1.0f, 0.0f };
   // Of 289 locks in Archolos, 286 have 3, 5 or 7 moves: 0 = three moves, 1 = seven. Skill makes it less than 0
@@ -31,13 +34,14 @@ inline LockSetup MakeSetup(Difficulty d, int steps, float breakChance) {
   LockSetup s;
   if (d == EASY) s = { std::max(5.0f, 18.0f - 12.0f * hard), 65.0f, 2.6f };
   else s = { std::max(2.5f, 11.0f - 7.5f * hard), 40.0f, 1.5f };
+  if (steps >= kLegendary) s = d == EASY ? LockSetup{ 1.5f, 45.0f, 1.3f } : LockSetup{ 1.0f, 28.0f, 0.8f };
   s.endurance = breakChance <= 0 ? 0 : s.endurance * (2.0f - std::min(breakChance, 1.0f));
   return s;
 }
 
-// How a lock is called on the screen, by the length of its combination: 0 simple, 1 solid, 2 masterly. This is the lock itself:
+// How a lock is called on the screen, by the length of its combination: 0 simple, 1 solid, 2 masterly, 3 legendary. This is the lock itself:
 // a skilled thief finds a wider zone in it, but it keeps its name
-inline int LockLevel(int moves) { return moves <= 4 ? 0 : moves <= 6 ? 1 : 2; }
+inline int LockLevel(int moves) { return moves <= 4 ? 0 : moves <= 6 ? 1 : moves < kLegendary ? 2 : 3; }
 
 struct LockGame {
   enum Event { NOTHING, STUCK, BROKEN, OPEN };
