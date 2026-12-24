@@ -57,7 +57,9 @@ int main() {
   Check(Push(g) == LockGame::NOTHING, "a master never breaks a pick");
   Check(MakeSetup(EASY, 5, 0.5f).zone > MakeSetup(MEDIUM, 5, 0.5f).zone, "easy is easier");
   Check(MakeSetup(EASY, 2, 0.5f).zone > MakeSetup(EASY, 8, 0.5f).zone, "a long combination is harder");
-  for (int d = 0; d < 2; d++) for (int steps : { 2, 5, 9 }) {
+  Check(MakeSetup(EASY, 9, 0.5f).zone > MakeSetup(MEDIUM, 9, 0.5f).zone, "easy is easier for the hardest lock too");
+  for (int moves = 1; moves < 12; moves++) Check(LockLevel(moves) <= LockLevel(moves + 1) && LockLevel(moves) >= 0 && LockLevel(moves) <= 2, "a longer combination is never called easier");
+  for (int d = 0; d < 2; d++) for (int steps : { 1, 3, 5, 7, 9 }) {
     int sum = 0, worst = 0;
     for (int i = 0; i < 2000; i++) { const int p = PicksNeeded((Difficulty)d, steps, 0.8f); sum += p; worst = std::max(worst, p); }
     printf("%s, %d steps: %.2f picks on average, at most %d\n", d ? "medium" : "easy", steps, sum / 2000.0, worst);

@@ -15,7 +15,7 @@
 #include "Draw.h"
 #include "Lockpick.h"
 
-#define ZLP_VERSION "1.0.0"
+#define ZLP_VERSION "1.1.0"
 
 HOOKSPACE(zLockpick, GetGameVersion() == Engine_G2A);
 
@@ -136,6 +136,8 @@ static bool g_ready = false;
 static unsigned long long g_lastStep = 0;
 static float g_strength = 0;
 static int g_picks = 0;
+// the whole length of the combination
+static int g_moves = 0;
 
 LockGame& Game() { return g_game; }
 bool Playing() { return g_mob && GetTickCount64() - g_lastStep < 150; }
@@ -212,6 +214,7 @@ void __fastcall Interact_h(oCMobLockable* mob, void* edx, oCNpc* npc, int action
   g_game.setup = setup;
   g_lastStep = GetTickCount64();
   g_picks = PicksLeft(npc);
+  g_moves = mob->pickLockStr.Length();
   g_strength = std::min(1.0f, g_strength + seconds * 6);
 
   // W and the action key turn the lock. The mouse moves the pick, or A and D (and so a gamepad as well)
@@ -288,6 +291,12 @@ void __fastcall Render_h(void* self, void* edx) {
     // code page 1250
     const char* level = g_difficulty == MEDIUM ? (pl ? "\x8Crednia" : "Medium") : (pl ? "\xA3" "atwa" : "Easy");
     Line(6350, pl ? "Mysz lub A/D: wytrych     W lub akcja: obr\xF3\xE6 zamek     S: odejd\x9F" : "Mouse or A/D: pick     W or action: turn the lock     S: leave", zCOLOR(230, 215, 180, alpha));
+    static const char* const names[2][3] = { { "simple", "solid", "masterly" }, { "prosty", "solidny", "mistrzowski" } };
+    static const zCOLOR colors[3] = { zCOLOR(150, 205, 140, 255), zCOLOR(235, 200, 110, 255), zCOLOR(235, 120, 90, 255) };
+    const int lock = LockLevel(g_moves);
+    zCOLOR shade = colors[lock];
+    shade.alpha = alpha;
+    Line(1050, std::string(pl ? "Zamek: " : "Lock: ") + names[pl][lock], shade);
     Line(6650, std::string(pl ? "Wytrychy: " : "Picks: ") + std::to_string(g_picks) + (pl ? "     Trudno\x9C\xE6: " : "     Difficulty: ") + level, zCOLOR(170, 160, 140, alpha));
   }
   Hook_Render(self, edx);

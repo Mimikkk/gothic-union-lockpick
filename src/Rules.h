@@ -26,13 +26,18 @@ struct LockSetup {
 // breakChance: how likely a wrong move breaks the pick in the original game, 0 to 1
 inline LockSetup MakeSetup(Difficulty d, int steps, float breakChance) {
   if (steps <= 0) return { 180.0f, 1.0f, 0.0f };
-  const float hard = (std::min(steps, 10) - 1) / 9.0f;
+  // Of 289 locks in Archolos, 286 have 3, 5 or 7 moves: 0 = three moves, 1 = seven. Skill makes it less than 0
+  const float hard = (steps - 3) / 4.0f;
   LockSetup s;
-  if (d == EASY) s = { 16.0f - 7.0f * hard, 65.0f, 2.6f };
-  else s = { 9.0f - 5.0f * hard, 40.0f, 1.5f };
+  if (d == EASY) s = { std::max(5.0f, 18.0f - 12.0f * hard), 65.0f, 2.6f };
+  else s = { std::max(2.5f, 11.0f - 7.5f * hard), 40.0f, 1.5f };
   s.endurance = breakChance <= 0 ? 0 : s.endurance * (2.0f - std::min(breakChance, 1.0f));
   return s;
 }
+
+// How a lock is called on the screen, by the length of its combination: 0 simple, 1 solid, 2 masterly. This is the lock itself:
+// a skilled thief finds a wider zone in it, but it keeps its name
+inline int LockLevel(int moves) { return moves <= 4 ? 0 : moves <= 6 ? 1 : 2; }
 
 struct LockGame {
   enum Event { NOTHING, STUCK, BROKEN, OPEN };

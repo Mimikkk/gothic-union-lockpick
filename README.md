@@ -33,9 +33,13 @@ Saves do not change, and it can be added or removed at any time.
 
 | | Easy | Medium |
 |---|---|---|
-| Width of the right place, short to long combination | 32° - 18° | 18° - 8° |
+| Width of the right place: simple lock (3 moves in the original game) | 36° | 22° |
+| solid lock (5 moves) | 24° | 14.5° |
+| masterly lock (7 moves) | 12° | 7° |
 | Pushing until a pick breaks | 2.6 - 5.2 s | 1.5 - 3 s |
-| Picks per lock for a careful player (simulation) | 1.0 | 1.4 - 1.7 |
+| Picks per lock for a careful player (simulation) | 1.0 - 1.1 | 1.2 - 1.9 |
+
+The screen names the lock itself: simple, solid or masterly. With more skill the right place gets wider, but the lock keeps its name.
 
 ## What stays as it was
 

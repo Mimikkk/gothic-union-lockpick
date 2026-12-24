@@ -3,6 +3,7 @@
 #include <Windows.h>
 #include <Union/Hook.h>
 #include <ZenGin/zGothicAPI.h>
+#include <map>
 #include <string>
 #include <vector>
 #include "Lockpick.h"
@@ -89,6 +90,11 @@ void Test_OnFrame() {
       if (IsLocked(m) && m->pickLockStr.Length() > 0 && !nearGate(m)) all.push_back(m);
     }
     const int locked = (int)all.size();
+    std::map<int, int> lengths;
+    for (oCMobLockable* m : all) lengths[m->pickLockStr.Length()]++;
+    std::string list;
+    for (auto& e : lengths) list += std::to_string(e.first) + ": " + std::to_string(e.second) + "  ";
+    Log("TEST lengths of combinations: %s", list.c_str());
     // the nearest ones: far away the player could fall into another world
     const zVEC3 here = p->GetPositionWorld();
     std::sort(all.begin(), all.end(), [&](oCMobLockable* a, oCMobLockable* b) { return (a->GetPositionWorld() - here).Length() < (b->GetPositionWorld() - here).Length(); });
