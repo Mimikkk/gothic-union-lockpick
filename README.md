@@ -3,6 +3,10 @@
 Union plugin for *The Chronicles of Myrtana: Archolos*: locks are picked by feeling for the right angle, like in Skyrim, instead of
 remembering a row of "left" and "right".
 
+[![Picking the lock of a chest: a pick breaks, then the lock opens](docs/demo.webp)](docs/demo.mp4)
+
+Click for the video with sound.
+
 **Move the pick, then try to turn the lock.** The closer the pick is to the right place, the further the lock turns. In the right
 place it opens. If the lock is stuck and you keep pushing, the pick wears out, turns red and breaks.
 
