@@ -1,0 +1,20 @@
+cmake_minimum_required(VERSION 3.21)
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+project(zLockpick CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+set(GENERATE_UNION_API_LIB ON CACHE BOOL "" FORCE)
+set(GOTHIC_API_G2A ON CACHE BOOL "" FORCE)
+add_subdirectory(deps/union-api)
+add_subdirectory(deps/gothic-api)
+
+add_library(zLockpick SHARED src/Plugin.cpp src/Draw.cpp src/Test.cpp)
+target_link_libraries(zLockpick PRIVATE gothic_api union_api_lib)
+target_compile_options(zLockpick PRIVATE /bigobj /W3 /wd4005 /wd4996 /utf-8)
+target_compile_definitions(zLockpick PRIVATE _CRT_SECURE_NO_WARNINGS)
+
+# the rules of the game without the engine: runs outside the game
+add_executable(rules_test tests/rules_test.cpp)
