@@ -1,0 +1,5 @@
+PLATE RCDATA "plate.dxt"
+RUNES RCDATA "runes.dxt"
+CYLINDER RCDATA "cylinder.dxt"
+PICK RCDATA "pick.dxt"
+WRENCH RCDATA "wrench.dxt"

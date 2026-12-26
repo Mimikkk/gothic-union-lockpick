@@ -16,7 +16,7 @@
 #include "Draw.h"
 #include "Lockpick.h"
 
-#define ZLP_VERSION "1.1.1"
+#define ZLP_VERSION "1.2.0"
 
 HOOKSPACE(zLockpick, GetGameVersion() == ENGINE_VERSION);
 
@@ -42,6 +42,8 @@ static void SetMoves(oCMobLockable* m, int n) { m->pickLockNr = n; }
 static Difficulty g_difficulty = EASY;
 static bool g_enabled = true;
 static float g_mouseSpeed = 1;
+// the painted lock, or the plain one of brass
+static bool g_gothicLook = true;
 
 void Log(const char* format, ...) {
   static std::string path = [] {
@@ -81,7 +83,9 @@ static void ReadSettings() {
   // medium or srednia, with or without the Polish letter in front
   g_difficulty = s.find("medium") == 0 || s.find("redni") != std::string::npos ? MEDIUM : EASY;
   g_mouseSpeed = zoptions->ReadReal(section, "MouseSpeed", 1.0f);
-  Log("zLockpick " ZLP_VERSION ": %s, difficulty %s, mouse speed %.2f", g_enabled ? "on" : "off", g_difficulty == MEDIUM ? "medium" : "easy", g_mouseSpeed);
+  const zSTRING look = zoptions->ReadString(section, "Look", "gothic");
+  g_gothicLook = !(look.ToChar() && !_stricmp(look.ToChar(), "brass"));
+  Log("zLockpick " ZLP_VERSION ": %s, look %s, difficulty %s, mouse speed %.2f", g_enabled ? "on" : "off", g_gothicLook ? "gothic" : "brass", g_difficulty == MEDIUM ? "medium" : "easy", g_mouseSpeed);
 }
 
 // The language of the game, by the words in its scripts: the most common of three that only one language has. The scripts are
@@ -293,7 +297,8 @@ static zCView* g_view = nullptr;
 
 static void __fastcall Blit_h(void* view, void*) {
   if (!Playing()) return;
-  DrawLock({ g_game.pick, g_game.turn, g_game.wear, g_game.stuck, g_strength, (GetTickCount() % 100000) / 1000.0f });
+  const LockPicture picture = { g_game.pick, g_game.turn, g_game.wear, g_game.stuck, g_strength, (GetTickCount() % 100000) / 1000.0f };
+  if (!g_gothicLook || !DrawLockGothic(picture)) DrawLock(picture);
   ((zCView*)view)->BlitText();
 }
 
@@ -330,14 +335,14 @@ void __fastcall Render_h(void* self, void* edx) {
     const unsigned char alpha = (unsigned char)(255 * g_strength);
     // code page 1250
     const char* level = g_difficulty == MEDIUM ? (pl ? "\x8Crednia" : "Medium") : (pl ? "\xA3" "atwa" : "Easy");
-    Line(6350, pl ? "Mysz lub A/D: wytrych     W lub akcja: obr\xF3\xE6 zamek     S: odejd\x9F" : "Mouse or A/D: pick     W or action: turn the lock     S: leave", zCOLOR(230, 215, 180, alpha));
+    Line(g_gothicLook ? 7180 : 6350, pl ? "Mysz lub A/D: wytrych     W lub akcja: obr\xF3\xE6 zamek     S: odejd\x9F" : "Mouse or A/D: pick     W or action: turn the lock     S: leave", zCOLOR(230, 215, 180, alpha));
     static const char* const names[2][4] = { { "simple", "solid", "masterly", "legendary" }, { "prosty", "solidny", "mistrzowski", "legendarny" } };
     static const zCOLOR colors[4] = { zCOLOR(150, 205, 140, 255), zCOLOR(235, 200, 110, 255), zCOLOR(235, 120, 90, 255), zCOLOR(200, 130, 255, 255) };
     const int lock = LockLevel(g_moves);
     zCOLOR shade = colors[lock];
     shade.alpha = alpha;
-    Line(1050, std::string(pl ? "Zamek: " : "Lock: ") + names[pl][lock], shade);
-    Line(6650, std::string(pl ? "Wytrychy: " : "Picks: ") + std::to_string(g_picks) + (pl ? "     Trudno\x9C\xE6: " : "     Difficulty: ") + level, zCOLOR(170, 160, 140, alpha));
+    Line(g_gothicLook ? 330 : 1050, std::string(pl ? "Zamek: " : "Lock: ") + names[pl][lock], shade);
+    Line(g_gothicLook ? 7480 : 6650, std::string(pl ? "Wytrychy: " : "Picks: ") + std::to_string(g_picks) + (pl ? "     Trudno\x9C\xE6: " : "     Difficulty: ") + level, zCOLOR(170, 160, 140, alpha));
   }
   Hook_Render(self, edx);
 }

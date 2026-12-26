@@ -13,5 +13,9 @@ namespace ENGINE {
     // seconds since the start
     float time;
   };
+  // the plain look, made of polygons
   void DrawLock(const LockPicture& p);
+
+  // Skin.cpp: the Gothic look, painted (art\lock.py). false = its pictures could not be loaded, the plain one has to do
+  bool DrawLockGothic(const LockPicture& p);
 }
