@@ -338,7 +338,7 @@ void __fastcall Render_h(void* self, void* edx) {
     Line(g_gothicLook ? 7180 : 6350, pl ? "Mysz lub A/D: wytrych     W lub akcja: obr\xF3\xE6 zamek     S: odejd\x9F" : "Mouse or A/D: pick     W or action: turn the lock     S: leave", zCOLOR(230, 215, 180, alpha));
     static const char* const names[2][4] = { { "simple", "solid", "masterly", "legendary" }, { "prosty", "solidny", "mistrzowski", "legendarny" } };
     static const zCOLOR colors[4] = { zCOLOR(150, 205, 140, 255), zCOLOR(235, 200, 110, 255), zCOLOR(235, 120, 90, 255), zCOLOR(200, 130, 255, 255) };
-    const int lock = LockLevel(g_moves);
+    const int lock = Test_Level(LockLevel(g_moves));
     zCOLOR shade = colors[lock];
     shade.alpha = alpha;
     Line(g_gothicLook ? 330 : 1050, std::string(pl ? "Zamek: " : "Lock: ") + names[pl][lock], shade);
