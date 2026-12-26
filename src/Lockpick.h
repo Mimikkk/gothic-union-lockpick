@@ -1,7 +1,8 @@
 #pragma once
+#include "Engine.h"
 #include "Rules.h"
 
-namespace Gothic_II_Addon {
+namespace ENGINE {
   class oCMobLockable;
 
   // Plugin.cpp

@@ -1,4 +1,4 @@
-// zLockpick - picking a lock by feeling for the right angle, instead of remembering a row of "left" and "right".
+// zLockpick, for Gothic, Gothic II and Archolos - picking a lock by feeling for the right angle, instead of remembering a row of "left" and "right".
 //
 // Only the moves are new. Everything around them stays the work of the game and its scripts:
 //  - who may try at all (talent, picks, locks that only a key opens) is decided by oCMobLockable::CanOpen as before
@@ -10,6 +10,7 @@
 #include <Windows.h>
 #include <Union/Hook.h>
 #include <ZenGin/zGothicAPI.h>
+#include "Engine.h"
 #include <cstdio>
 #include <string>
 #include "Draw.h"
@@ -17,12 +18,9 @@
 
 #define ZLP_VERSION "1.1.1"
 
-HOOKSPACE(zLockpick, GetGameVersion() == Engine_G2A);
+HOOKSPACE(zLockpick, GetGameVersion() == ENGINE_VERSION);
 
-namespace Gothic_II_Addon {
-
-template <class T> static T& Field(void* o, int offset) { return *(T*)((char*)o + offset); }
-template <class R, class... A> static R Virtual(void* o, int offset, A... a) { return ((R(__thiscall*)(void*, A...))(*(char***)o)[offset / 4])(o, a...); }
+namespace ENGINE {
 
 // A copy of the virtual functions of an object, to replace some of them. The entry in front of the first function says which class the
 // object has. Other plugins ask for it with dynamic_cast, and without it the game ends with a runtime error.
@@ -35,11 +33,10 @@ struct FunctionTable {
   }
 };
 
-// oCMobLockable +234: bit 0 locked, bit 1 opens by itself, the rest counts the correct moves. +238 key, +24C combination
-static int& Bits(oCMobLockable* m) { return Field<int>(m, 0x234); }
-static bool Locked(oCMobLockable* m) { return Bits(m) & 1; }
-static int Moves(oCMobLockable* m) { return Bits(m) >> 2; }
-static void SetMoves(oCMobLockable* m, int n) { Bits(m) = (Bits(m) & 3) | n << 2; }
+// pickLockNr counts the correct moves
+static bool Locked(oCMobLockable* m) { return m->locked != 0; }
+static int Moves(oCMobLockable* m) { return m->pickLockNr; }
+static void SetMoves(oCMobLockable* m, int n) { m->pickLockNr = n; }
 
 // ================================================================ settings and log
 static Difficulty g_difficulty = EASY;
@@ -87,13 +84,26 @@ static void ReadSettings() {
   Log("zLockpick " ZLP_VERSION ": %s, difficulty %s, mouse speed %.2f", g_enabled ? "on" : "off", g_difficulty == MEDIUM ? "medium" : "easy", g_mouseSpeed);
 }
 
+// The language of the game, by the words in its scripts: the most common of three that only one language has. The scripts are
+// the only place where every Gothic, every translation and every mod say what they speak
 static bool Polish() {
   static const bool pl = [] {
-    char exe[MAX_PATH] = {};
-    GetModuleFileNameA(nullptr, exe, MAX_PATH);
-    std::string s = exe;
-    for (int i = 0; i < 2; i++) s = s.substr(0, s.find_last_of("/\\"));
-    return GetFileAttributesA((s + "/Data/KM_LocalizationPL.mod").c_str()) != INVALID_FILE_ATTRIBUTES;
+    if (!parser) return false;
+    int polish = 0, other = 0;
+    auto& table = parser->symtab.table;
+    for (int i = 0; i < table.GetNum(); i++) {
+      zCPar_Symbol* s = table[i];
+      if (!s || s->type != zPAR_TYPE_STRING || !s->stringdata) continue;
+      for (int k = 0; k < (int)s->ele; k++) {
+        const char* text = s->stringdata[k].ToChar();
+        if (!text) continue;
+        // code page 1250: with the letters that Polish has
+        for (const char* word : { " si\xEA", " nie ", " jest " }) polish += strstr(text, word) != nullptr;
+        for (const char* word : { " the ", " you ", " nicht ", " ist ", " der ", " \xED\xE5 ", " non ", " es " }) other += strstr(text, word) != nullptr;
+      }
+    }
+    Log("language: %s (%d to %d)", polish > other ? "Polish" : "English", polish, other);
+    return polish > other;
   }();
   return pl;
 }
@@ -118,15 +128,27 @@ static int StepsLeft(oCMobLockable* mob, oCNpc* npc) {
   return std::max(0, n) - Moves(mob);
 }
 
+// the talent for locks
+[[maybe_unused]] static const int kTalent = 5;
+#if defined(__G1)
+static const char* const kPick = "ITKELOCKPICK";
+#else
+static const char* const kPick = "ITKE_LOCKPICK";
+#endif
+
 // Original: a wrong move breaks the pick if a random number up to 100 is above the dexterity. In Archolos up to 200, or 100 with a
 // ring for thieves, or 50 with the whole set (script function BreakLockpickChance_Hook)
 static float BreakChance(oCNpc* npc) {
+#if defined(__G1)
+  // Gothic I has a chance of its own for the talent instead of the dexterity
+  return std::clamp(npc->GetTalentValue(kTalent) / 100.0f, 0.0f, 1.0f);
+#else
   int range = 100;
   if (ScriptInt("SETBONUS_THIEF_COUNT", -1) >= 0) range = ScriptInt("ITRI_THIEF_02_CHECK", 0) != 1 ? 200 : ScriptInt("SETBONUS_THIEF_COUNT", 0) == 3 ? 50 : 100;
   return std::clamp(1.0f - npc->GetAttribute(NPC_ATR_DEXTERITY) / (float)range, 0.0f, 1.0f);
+#endif
 }
 
-static const char* const kPick = "ITKE_LOCKPICK";
 static int PicksLeft(oCNpc* npc) {
   oCItem* item = npc->IsInInv(zSTRING(kPick), 1);
   return item ? item->amount : 0;
@@ -157,7 +179,7 @@ bool Playing() { return g_mob && GetTickCount64() - g_lastStep < 150; }
 static int __fastcall AlwaysToggled(void*, void*, unsigned short) { return TRUE; }
 
 void __fastcall Interact_h(oCMobLockable*, void*, oCNpc*, int, int, int, int, int);
-static auto Hook_Interact = Union::CreateHook((void*)0x00723CF0, &Interact_h, Union::HookType::Hook_Detours);
+static auto Hook_Interact = Union::CreateHook((void*)At(0x00681FF0, 0x00723CF0), &Interact_h, Union::HookType::Hook_Detours);
 
 static void Open(oCMobLockable* mob, oCNpc* npc) {
   static FunctionTable copy;
@@ -172,7 +194,7 @@ static void Open(oCMobLockable* mob, oCNpc* npc) {
   for (; at < length && Locked(mob); at++) {
     SetMoves(mob, at);
     const bool left = (mob->pickLockStr.ToChar()[at] | 32) == 'l';
-    Hook_Interact(mob, nullptr, npc, 0, 0, 0, left, !left);
+    Hook_Interact(mob, nullptr, npc, At(1, 0), 0, 0, left, !left);
   }
   *(void***)zinput = original;
   if (Locked(mob)) { SetMoves(mob, 0); Log("!!! the lock did not open"); }
@@ -184,11 +206,10 @@ static void Break(oCMobLockable* mob, oCNpc* npc) {
   const int function = parser->GetIndex(zSTRING("G_PICKLOCK"));
   if (function >= 0) parser->CallFunc(function, 0, 1);
   if (oCItem* item = npc->RemoveFromInv(zSTRING(kPick), 1)) {
-    void* world = Virtual<void*>(ogame, 0x34);
-    Virtual<void>(world, 0x34, item);
+    ogame->GetWorld()->RemoveVob(item);
   }
   SetMoves(mob, 0);
-  if (!PicksLeft(npc)) Virtual<void>(mob, 0xDC, npc);
+  if (!PicksLeft(npc)) mob->StopInteraction(npc);
 }
 
 static bool IsOurs(oCMobLockable* mob, oCNpc* npc) {
@@ -198,12 +219,15 @@ static bool IsOurs(oCMobLockable* mob, oCNpc* npc) {
   const zSTRING& name = mob->GetObjectName();
   if (name.ToChar() && !strcmp(name.ToChar(), "MG103_OPENGATE_CHEST")) return false;
   if (mob->keyInstance.Length() > 0 && npc->IsInInv(mob->keyInstance, 1)) return false;
-  return Virtual<int>(mob, 0xF4, npc, 0) && PicksLeft(npc) > 0;
+  return mob->IsInState(npc, 0) && PicksLeft(npc) > 0;
 }
 
 void __fastcall Interact_h(oCMobLockable* mob, void* edx, oCNpc* npc, int action, int up, int down, int left, int right) {
   ReadSettings();
-  if (!IsOurs(mob, npc) || down) return Hook_Interact(mob, edx, npc, action, up, down, left, right);
+  const bool ours = IsOurs(mob, npc);
+  // In Gothic I whoever lets go of the action key leaves the chest. A lock is left with S, as in Gothic II
+  if (At(1, 0) && ours && down) return Hook_Interact(mob, edx, npc, 0, 0, 0, 0, 0);
+  if (!ours || down) return Hook_Interact(mob, edx, npc, action, up, down, left, right);
 
   static LARGE_INTEGER before{}, frequency{};
   LARGE_INTEGER now;
@@ -260,7 +284,8 @@ void __fastcall Interact_h(oCMobLockable* mob, void* edx, oCNpc* npc, int action
     default: break;
   }
   // The rest of the original keeps the interaction going. It must not see the keys that now belong to the lock
-  Hook_Interact(mob, edx, npc, 0, 0, 0, 0, 0);
+  // In Gothic I the action key is held for the player
+  Hook_Interact(mob, edx, npc, At(1, 0), 0, 0, 0, 0);
 }
 
 // ================================================================ picture
@@ -277,8 +302,8 @@ static void PrepareView() {
   static FunctionTable copy;
   g_view = new zCView(0, 0, 8192, 8192);
   void** table = copy.Of(g_view);
-  // zCView::Blit. By its place and not by its address: other plugins may have put a function of their own there
-  table[10] = (void*)&Blit_h;
+  // zCView::Blit is the tenth function in Gothic I and the eleventh in Gothic II. By its place and not by its address: other plugins may have put a function of their own there
+  table[At(9, 10)] = (void*)&Blit_h;
   *(void***)g_view = table;
   g_view->SetFont("FONT_OLD_10_WHITE_HI.TGA");
 }
@@ -289,7 +314,7 @@ static void Line(int y, const std::string& s, const zCOLOR& color) {
 }
 
 void __fastcall Render_h(void*, void*);
-static auto Hook_Render = Union::CreateHook((void*)0x006C86A0, &Render_h, Union::HookType::Hook_Detours);
+static auto Hook_Render = Union::CreateHook((void*)At(0x0063DBE0, 0x006C86A0), &Render_h, Union::HookType::Hook_Detours);
 void __fastcall Render_h(void* self, void* edx) {
   ReadSettings();
   Test_OnFrame();
@@ -317,9 +342,9 @@ void __fastcall Render_h(void* self, void* edx) {
   Hook_Render(self, edx);
 }
 
-} // namespace Gothic_II_Addon
+} // namespace ENGINE
 
 BOOL WINAPI DllMain(HMODULE, DWORD reason, LPVOID) {
-  if (reason == DLL_PROCESS_ATTACH && GetGameVersion() != Engine_G2A) return FALSE;
+  if (reason == DLL_PROCESS_ATTACH && GetGameVersion() != ENGINE_VERSION) return FALSE;
   return TRUE;
 }

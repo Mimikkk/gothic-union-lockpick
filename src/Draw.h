@@ -1,8 +1,9 @@
 // Draws the lock with polygons in the colors of iron and brass, so no texture has to be installed and it is sharp in every resolution.
 #pragma once
+#include "Engine.h"
 #include "Rules.h"
 
-namespace Gothic_II_Addon {
+namespace ENGINE {
   struct LockPicture {
     float pick, turn, wear;
     // the pick trembles against a stuck lock

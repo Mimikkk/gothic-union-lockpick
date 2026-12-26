@@ -3,13 +3,15 @@
 #include <Windows.h>
 #include <Union/Hook.h>
 #include <ZenGin/zGothicAPI.h>
+#include "Engine.h"
 #include <map>
 #include <string>
 #include <vector>
 #include "Lockpick.h"
 
-namespace Gothic_II_Addon {
+namespace ENGINE {
 
+static const zSTRING kPick(At(1, 0) ? "ITKELOCKPICK" : "ITKE_LOCKPICK");
 static bool g_keys = false;
 // the player only has the one pick of the save
 static bool g_last = false;
@@ -56,12 +58,12 @@ static std::string g_world;
 static int g_load = 0;
 static int g_frames = 0, g_picksBefore = 0;
 static enum { T_FIND, T_START, T_LOOK, T_BREAK, T_AIM, T_TURN, T_AFTER, T_END } g_do = T_FIND;
-static bool IsLocked(oCMobLockable* m) { return *(int*)((char*)m + 0x234) & 1; }
-static int Picks() { oCItem* i = oCNpc::player->IsInInv(zSTRING("ITKE_LOCKPICK"), 1); return i ? i->amount : 0; }
+static bool IsLocked(oCMobLockable* m) { return m->locked != 0; }
+static int Picks() { oCItem* i = oCNpc::player->IsInInv(kPick, 1); return i ? i->amount : 0; }
 static void Next(decltype(g_do) d) { g_do = d; g_frames = 0; }
 
 void __fastcall LoadSavegame_h(void*, void*, int, int);
-static auto Hook_LoadSavegame = Union::CreateHook((void*)0x006C67D0, &LoadSavegame_h, Union::HookType::Hook_Detours);
+static auto Hook_LoadSavegame = Union::CreateHook((void*)At(0x0063C2A0, 0x006C67D0), &LoadSavegame_h, Union::HookType::Hook_Detours);
 void __fastcall LoadSavegame_h(void* self, void* edx, int slot, int world) {
   Hook_LoadSavegame(self, edx, slot, world);
   g_load++;
@@ -73,7 +75,11 @@ void __fastcall LoadSavegame_h(void* self, void* edx, int slot, int world) {
 
 void Test_OnFrame() {
   oCNpc* p = oCNpc::player;
-  if (!On() || !p || !ogame || !ogame->GetGameWorld() || *(int*)((char*)ogame + 0x144)) return;
+  if (!On() || !p || !ogame || !ogame->GetGameWorld()) return;
+#if !defined(__G1)
+  // pictures that the game calculates after a load without showing them
+  if (ogame->m_bWorldEntered) return;
+#endif
   g_frames++;
   const char* name = ogame->GetGameWorld()->worldFilename.ToChar();
   if (g_do != T_FIND && g_do != T_END && g_world != (name ? name : "")) {
@@ -123,7 +129,7 @@ void Test_OnFrame() {
     g_world = name ? name : "";
     Log("TEST %d objects with locks, %d locked with a combination, %u to try", found.GetNum(), locked, (unsigned)g_locks.size());
     p->SetTalentSkill(5, 1);
-    if (!g_last) p->PutInInv(zSTRING("ITKE_LOCKPICK"), 20);
+    if (!g_last) p->PutInInv(kPick, 20);
     Next(T_START);
   }
   else if (g_do == T_START) {
@@ -157,7 +163,7 @@ void Test_OnFrame() {
     zVEC3 place;
     p->SetCollDet(FALSE);
     // oCMobInter::ScanIdealPositions
-    ((void(__thiscall*)(void*))0x0071DC30)(m);
+    ((void(__thiscall*)(void*))At(0x0067C9C0, 0x0071DC30))(m);
     if (!m->GetFreePosition(p, place)) place = m->GetPositionWorld() + m->GetAtVectorWorld() * 120.0f;
     p->SetPositionWorld(place);
     p->SetCollDet(TRUE);
@@ -169,10 +175,16 @@ void Test_OnFrame() {
         m->keyInstance.ToChar() ? m->keyInstance.ToChar() : "", m->CanInteractWith(p));
     zVEC3 there, here = p->GetPositionWorld();
     const int free = m->GetFreePosition(p, there);
-    Log("TEST   without the lock: %d, lock alone: %d, talent %d, picks %d, body state %d, weapon %d, free place %d at %.0f cm, state %d of %d", ((int(__thiscall*)(void*, oCNpc*))0x00720F40)(m, p), m->CanOpen(p),
+    Log("TEST   without the lock: %d, lock alone: %d, talent %d, picks %d, body state %d, weapon %d, free place %d at %.0f cm, state %d of %d", ((int(__thiscall*)(void*, oCNpc*))At(0x0067F5F0, 0x00720F40))(m, p), m->CanOpen(p),
         p->HasTalent(5, 1), Picks(), p->GetBodyState(), p->GetWeaponMode(), free, (there - here).Length(), m->state, m->state_num);
     g_picksBefore = Picks();
-    ((void(__thiscall*)(void*, oCNpc*))(*(void***)m)[0xF8 / 4])(m, p);
+    // a new game begins with a talk, and in a talk the player cannot do anything
+    if (p->IsMovLock() || p->state.CanPlayerUseAIState()) {
+      Log("TEST   the player was busy: %d %d", p->IsMovLock(), p->state.CanPlayerUseAIState());
+      p->state.ClearAIState();
+      p->SetMovLock(FALSE);
+    }
+    m->StartInteraction(p);
     Next(T_LOOK);
   }
   else if (g_leaving && ++g_leaving == 25) Key(kS, false);
@@ -202,7 +214,15 @@ void Test_OnFrame() {
     oCMobLockable* m = g_locks[g_at];
     Log("TEST %s lock %d: locked %d, state %d, picks %d -> %d", !IsLocked(m) && Picks() == g_picksBefore - (g_keys ? 0 : 1) ? "ok" : "!!! BAD", g_load, IsLocked(m), m->state, g_picksBefore, Picks());
   }
-  else if (g_do == T_AFTER && g_frames > 420) { g_at++; Next(T_START); }
+  else if (g_do == T_AFTER && g_frames > 420) {
+#if defined(__G1)
+    // Gothic I cannot load a save while a chest is open
+    if (g_locks[g_at]->_GetClassDef() == oCMobContainer::classDef) g_locks[g_at]->Close(p);
+    g_locks[g_at]->StopInteraction(p);
+#endif
+    g_at++;
+    Next(T_START);
+  }
 }
 
 static void PlayWithKeys(LockGame& g, int step, float realMove, bool realTurning, float& move, bool& turning) {
@@ -251,4 +271,4 @@ void Test_Play(oCMobLockable* mob, float& move, bool& turning) {
   else if (g_do == T_TURN || g_do == T_AFTER) { turning = true; if (g.turn > 80 && g_do == T_TURN) Next(T_AFTER); }
 }
 
-} // namespace Gothic_II_Addon
+} // namespace ENGINE

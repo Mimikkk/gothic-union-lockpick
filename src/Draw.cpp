@@ -1,10 +1,11 @@
 #include <Windows.h>
 #include <Union/Hook.h>
 #include <ZenGin/zGothicAPI.h>
+#include "Engine.h"
 #include <cmath>
 #include "Draw.h"
 
-namespace Gothic_II_Addon {
+namespace ENGINE {
 
 namespace {
 
@@ -144,4 +145,4 @@ void DrawLock(const LockPicture& p) {
   zrenderer->SetZBufferWriteEnabled(oldWrite);
 }
 
-} // namespace Gothic_II_Addon
+} // namespace ENGINE
