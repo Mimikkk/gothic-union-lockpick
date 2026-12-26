@@ -2,12 +2,14 @@
 
 Also on [Nexus Mods](https://www.nexusmods.com/gothic2/mods/192).
 
-Union plugin for *The Chronicles of Myrtana: Archolos*: locks are picked by feeling for the right angle, like in Skyrim, instead of
+Union plugin for *The Chronicles of Myrtana: Archolos*, *Gothic II: Night of the Raven* and *Gothic I*: locks are picked by feeling for the right angle, like in Skyrim, instead of
 remembering a row of "left" and "right".
 
 [![Picking the lock of a chest: a pick breaks, then the lock opens](docs/demo.webp)](docs/demo.mp4)
 
-Click for the video with sound.
+Click for the video with sound. It shows the brass look of the first version. This is the new one, in the style of Gothic:
+
+![A lock plate of iron with runes, in Gothic I](docs/gothic1.png)
 
 **Move the pick, then try to turn the lock.** The closer the pick is to the right place, the further the lock turns. In the right
 place it opens. If the lock is stuck and you keep pushing, the pick wears out, turns red and breaks.
@@ -20,7 +22,16 @@ place it opens. If the lock is stuck and you keep pushing, the pick wears out, t
 
 ## Install
 
-Copy `zLockpick.dll` to `TheChroniclesOfMyrtana\System\Autorun\`. Create the folder if it does not exist. To uninstall, delete the file.
+| Game | File |
+|---|---|
+| *The Chronicles of Myrtana: Archolos*, *Gothic II: Night of the Raven* (2.6) | `build\zLockpick.dll` |
+| *Gothic I* (1.08k_mod) | `build-g1\zLockpick.dll` |
+
+Copy the file for your game to `System\Autorun\` in the folder of the game. Create the folder if it does not exist. Archolos already
+has [Union](https://worldofplayers.ru/threads/40376/), which loads the plugin; Gothic I and II need it installed first. A file for the
+wrong engine does nothing.
+
+To uninstall, delete the file.
 Saves do not change, and it can be added or removed at any time.
 
 ## Settings
@@ -30,6 +41,7 @@ Saves do not change, and it can be added or removed at any time.
 | Entry | Default | |
 |---|---|---|
 | `Difficulty` | `easy` | `easy` (łatwa) or `medium` (średnia) |
+| `Look` | `gothic` | `gothic` = iron and runes, `brass` = the look of the first version |
 | `MouseSpeed` | `1.0` | how far the mouse moves the pick |
 | `Enabled` | `1` | `0` = the original locks |
 
@@ -56,7 +68,8 @@ The screen names the lock itself: simple, solid, masterly or legendary. With mor
 
 ## Development
 
-`tools\common.ps1` has the paths. Build: `. tools\common.ps1; Invoke-Build`.
+`tools\common.ps1` has the paths. Build: `. tools\common.ps1; Invoke-Build` for Archolos and Gothic II. For Gothic I run CMake with `-DENGINE=G1` and a folder of its own
+(`-B build-g1`), in a Visual Studio prompt for x86. The textures of the lock are made by `art/lock.py`.
 
 | Test | |
 |---|---|
@@ -68,4 +81,5 @@ The screen names the lock itself: simple, solid, masterly or legendary. With mor
 
 `System\zLockpick.log` lists every lock that was tried.
 
-Tested with Archolos in a borderless window at 1920 x 1080, on one PC. A gamepad was not tested.
+Tested with all three games in a borderless window at 1920 x 1080, on one PC: a test player opened 6 locks in Gothic I, 5 in Gothic II, and 1 with
+version 1.2 in Archolos (more with the versions before). A gamepad was not tested.
