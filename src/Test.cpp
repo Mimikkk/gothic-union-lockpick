@@ -247,6 +247,9 @@ static void PlayWithKeys(LockGame& g, int step, float realMove, bool realTurning
   else if (g_do == T_TURN && g_frames > 10) { hold(kW); if (g.turn > 70) Next(T_AFTER); }
 }
 
+// the look of another lock with each load, so that a test sees all of them
+int Test_Level(int level) { return On() && !g_demo && g_only.empty() ? std::max(g_load - 1, 0) % 4 : level; }
+
 void Test_Play(oCMobLockable* mob, float& move, bool& turning) {
   if (!On() || g_demo || g_at >= g_locks.size() || mob != g_locks[g_at]) return;
   LockGame& g = Game();

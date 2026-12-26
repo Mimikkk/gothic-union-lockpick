@@ -12,6 +12,10 @@ namespace ENGINE {
     float strength;
     // seconds since the start
     float time;
+    // 0 simple, 1 solid, 2 masterly, 3 legendary: each of them looks different
+    int level;
+    // the iron of Archolos is darker than that of Gothic II
+    bool archolos;
   };
   // the plain look, made of polygons
   void DrawLock(const LockPicture& p);

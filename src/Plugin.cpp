@@ -16,7 +16,7 @@
 #include "Draw.h"
 #include "Lockpick.h"
 
-#define ZLP_VERSION "1.2.0"
+#define ZLP_VERSION "1.3.0"
 
 HOOKSPACE(zLockpick, GetGameVersion() == ENGINE_VERSION);
 
@@ -297,7 +297,7 @@ static zCView* g_view = nullptr;
 
 static void __fastcall Blit_h(void* view, void*) {
   if (!Playing()) return;
-  const LockPicture picture = { g_game.pick, g_game.turn, g_game.wear, g_game.stuck, g_strength, (GetTickCount() % 100000) / 1000.0f };
+  const LockPicture picture = { g_game.pick, g_game.turn, g_game.wear, g_game.stuck, g_strength, (GetTickCount() % 100000) / 1000.0f, Test_Level(LockLevel(g_moves)), ScriptInt("PICKLOCKBONUS", -1) >= 0 };
   if (!g_gothicLook || !DrawLockGothic(picture)) DrawLock(picture);
   ((zCView*)view)->BlitText();
 }

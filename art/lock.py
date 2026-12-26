@@ -1,71 +1,194 @@
-"""Draws the Gothic look of the lock: forged iron, tarnished gold, runes. Everything is a map of heights with a material for each
-pixel, lit by a torch from the top left. python lock.py <folder with PIL and numpy> -> *.png to look at and *.dxt, which the build puts into
-the DLL: width, height, number of levels, then all levels as DXT3"""
-import sys
-if len(sys.argv) > 1: sys.path.insert(0, sys.argv[1])
+"""Paints the locks of the Gothic look, four of them for each game, after what the games show themselves: the lock of the wooden door in
+Gothic I, the wrought iron on the doors of Khorinis, the wheel of blades on the doors of the old temple. No picture of the games is
+copied. Everything is a map of heights with a material for each pixel, lit by a torch from the top left. The pictures are as coarse as those
+of the games.
+python lock.py [folder with PIL and numpy] -> <game>/*.dxt, which the build puts into the DLL (width, height, number of levels, then all
+levels as DXT3), and <game>/preview.png to look at"""
+import sys, os
+if __name__ == '__main__' and len(sys.argv) > 1: os.environ['PYTHONPATH'] = sys.argv[1]
+if os.environ.get('PYTHONPATH'): sys.path.insert(0, os.environ['PYTHONPATH'])
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
 
-rng = np.random.default_rng(7)
-
-def blur(a, r):
-    if r <= 0: return a
-    n = int(r * 3) | 1; x = np.arange(n) - n // 2; k = np.exp(-x * x / (2 * r * r)); k /= k.sum()
-    p = n // 2
-    a = np.apply_along_axis(lambda m: np.convolve(np.pad(m, p, 'edge'), k, 'valid'), 0, a)
-    return np.apply_along_axis(lambda m: np.convolve(np.pad(m, p, 'edge'), k, 'valid'), 1, a)
-
-def noise(w, h, cell):
-    gw, gh = int(np.ceil(w / cell)) + 3, int(np.ceil(h / cell)) + 3
-    g = (rng.random((gh, gw)) * 255).astype(np.float32)
-    big = Image.fromarray(g).resize((int(gw * cell), int(gh * cell)), Image.BICUBIC)
-    return np.asarray(big)[:h, :w] / 255.0
-
-def fractal(w, h, cell, octaves=5, keep=0.55):
-    out, a, s = np.zeros((h, w)), 1.0, 0.0
-    for _ in range(octaves):
-        if cell < 1.5: break
-        out += a * noise(w, h, cell); s += a; a *= keep; cell /= 2
-    return out / s
-
-def smooth(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
-def box(px, py, hx, hy, r=0):
-    qx, qy = np.abs(px) - hx + r, np.abs(py) - hy + r
-    return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
-def segment(px, py, ax, ay, bx, by):
-    dx, dy = bx - ax, by - ay
-    t = np.clip(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy + 1e-9), 0, 1)
-    return np.hypot(px - ax - t * dx, py - ay - t * dy)
-
-# albedo, how sharp and how strong it shines
-IRON, GOLD, STEEL, LEATHER, BONE = range(5)
-COLOR = np.array([[.070, .066, .066], [.30, .175, .050], [.17, .168, .172], [.085, .040, .020], [.30, .24, .16]])
-SHINE = np.array([[22, .55], [30, .95], [60, 1.1], [10, .12], [14, .25]])
-
-def light(height, material, scale, rust, dark, edge_dirt=1.0, flat=False):
-    """height in pixels. Returns linear rgb. flat: light from the front, for parts that turn"""
-    gy, gx = np.gradient(height)
-    n = np.dstack([-gx * scale, -gy * scale, np.ones_like(height)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
-    L = np.array([-.52, -.60, .62]) if not flat else np.array([0, 0, 1.0]); L = L / np.linalg.norm(L)
-    H = L + np.array([0, 0, 1]); H = H / np.linalg.norm(H)
-    lam = np.clip(n @ L, 0, 1); spec = np.clip(n @ H, 0, 1)
-    # a cold light from below, as from a cave behind
-    rim = np.clip(n @ (np.array([.55, .70, .25]) / 0.925), 0, 1)
-    # hollows are dark, edges are worn
-    wide, near = blur(height, 14), blur(height, 3)
-    ao = np.clip(1 - np.maximum(wide - height, 0) * .055, .25, 1)
-    worn = np.clip((height - near) * .9, 0, 1)
-    albedo = COLOR[material].copy()
-    albedo = albedo * (1 - rust[..., None]) + np.array([.095, .036, .013]) * (0.6 + 0.8 * dark[..., None]) * rust[..., None]
-    albedo *= (0.25 + 1.5 * dark ** 1.6)[..., None]
-    albedo += worn[..., None] * COLOR[STEEL] * .45 * (1 - rust[..., None])
-    power, strong = SHINE[material][..., 0], SHINE[material][..., 1] * (1 - .8 * rust)
-    torch = np.array([1.0, .80, .56]); cold = np.array([.30, .42, .62])
-    warm = lam * 1.55 if not flat else lam * .95
-    out = albedo * (warm[..., None] * torch + .12 + (rim * (.45 if not flat else 0))[..., None] * cold)
-    tint = np.where((material == GOLD)[..., None], np.array([1.0, .78, .38]), np.array([1.0, .90, .76]))
-    out += (spec ** power * strong * (0.55 if not flat else .10))[..., None] * tint
-    return out * (ao * (1 if edge_dirt else 1))[..., None]
+# painted large, for a screen of 1080 lines. R: one unit, the radius of the largest plug
+W,H=1920,1080; R=165.0; CX,CY=W/2,H*.47
+yy,xx=np.mgrid[0:H,0:W].astype(np.float32); X=(xx+.5-CX)/R; Y=(yy+.5-CY)/R
+RR=np.hypot(X,Y); AN=np.arctan2(X,-Y)
+rng=None
+def blur(a,r):
+    if r<.3: return a
+    # three box blurs
+    k=max(1,int(round(r*.98))); 
+    for ax in(0,1):
+        for _ in range(3):
+            p=np.pad(a,[(k+1,k) if i==ax else (0,0) for i in range(2)],'edge'); c=np.cumsum(p,ax,dtype=np.float64)
+            n=2*k+1; a=(np.take(c,range(n,c.shape[ax]),ax)-np.take(c,range(0,c.shape[ax]-n),ax))/n
+    return a.astype(np.float32)
+def noise(cx,cy=None):
+    cy=cy or cx; gw,gh=int(W/cx)+4,int(H/cy)+4; g=(rng.random((gh,gw))*255).astype(np.float32)
+    return np.asarray(Image.fromarray(g).resize((int(gw*cx)+1,int(gh*cy)+1),Image.BICUBIC))[:H,:W]/255
+def frac(cx,cy=None,o=5,k=.55):
+    cy=cy or cx; s=a=0; t=1
+    for _ in range(o):
+        if min(cx,cy)<1.3 and max(cx,cy)<3: break
+        s=s+t*noise(max(cx,1.3),max(cy,1.3)); a+=t; t*=k; cx/=2; cy/=2
+    return s/a
+def sm(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
+def box(px,py,hx,hy,r=0):
+    qx,qy=np.abs(px)-hx+r,np.abs(py)-hy+r
+    return np.hypot(np.maximum(qx,0),np.maximum(qy,0))+np.minimum(np.maximum(qx,qy),0)-r
+def seg(px,py,a,b):
+    dx,dy=b[0]-a[0],b[1]-a[1]; t=np.clip(((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy+1e-9),0,1)
+    return np.hypot(px-a[0]-t*dx,py-a[1]-t*dy),t
+def path(px,py,pts,w0,w1):
+    d=np.full(px.shape,9.,np.float32); n=len(pts)-1
+    for i in range(n):
+        q,t=seg(px,py,pts[i],pts[i+1]); d=np.minimum(d,q-(w0+(w1-w0)*(i+t)/n))
+    return d
+def spiral(x,y,r0,a0,turns,s=1,shrink=.25,n=34):
+    """from outside to inside: (x,y) the middle"""
+    return [(x+r0*(1-(1-shrink)*i/n)*np.cos(a0+s*turns*6.283*i/n),y+r0*(1-(1-shrink)*i/n)*np.sin(a0+s*turns*6.283*i/n)) for i in range(n+1)]
+def torch(x,y,z):
+    global L,HV
+    L=np.array([x,y,z]); L/=np.linalg.norm(L); HV=L+np.array([0,0,1]); HV/=np.linalg.norm(HV)
+torch(-.55,-.62,.56)
+def shade(h,col,rough,spec,bump=1.,ao=1.):
+    """h in pixels"""
+    gy,gx=np.gradient(h*bump); n=np.dstack([-gx,-gy,np.ones_like(h)]); n/=np.linalg.norm(n,axis=2,keepdims=True)
+    lam=np.clip(n@L,0,1); sp=np.clip(n@HV,0,1); fill=np.clip(n@np.array([.62,.55,.56]),0,1)
+    occ=np.clip(1-np.maximum(blur(h,9)-h,0)*.10*ao-np.maximum(blur(h,3)-h,0)*.12*ao,.18,1.15)
+    p=2/(rough**2)
+    out=col*((lam*1.75)[...,None]*np.array([1,.86,.68])+.16*np.array([.8,.9,1.1])+(fill*.22)[...,None]*np.array([.5,.7,1.]))
+    out+=((sp**p)*spec*(.5+.5*lam))[...,None]*np.array([1,.90,.74])
+    return out*occ[...,None]
+class Scene:
+    turning=None
+    def __init__(s): s.rgb=np.zeros((H,W,3),np.float32); s.a=np.zeros((H,W),np.float32); s.sh=np.zeros((H,W),np.float32)
+    def put(s,d,rgb,drop=8,dark=.75):
+        """d: distance in units of R"""
+        a=np.clip(.5-d*R/1.4,0,1).astype(np.float32)
+        if drop:
+            m=np.roll(np.roll(a,int(drop*.75),1),drop,0); m=np.maximum(blur(m,drop*.7)*dark,blur(a,2.5)*.6); s.rgb*=(1-m)[...,None]; s.sh=np.maximum(s.sh,m)
+        s.rgb=s.rgb*(1-a[...,None])+rgb*a[...,None]; s.a=s.a+a*(1-s.a)
+MET=dict(iron=([.024,.025,.027],[.085,.086,.090],.40,.34),black=([.014,.014,.016],[.050,.050,.055],.38,.32),brown=([.022,.015,.015],[.070,.050,.048],.42,.26),
+  steel=([.060,.062,.068],[.160,.163,.175],.32,.55),brass=([.052,.028,.007],[.200,.115,.032],.33,.50),gold=([.080,.045,.010],[.310,.185,.045],.30,.70),bronze=([.030,.021,.011],[.115,.082,.044],.40,.32))
+def metal(h,kind,d,rust=.3,rough=1.,tint=(1,1,1),scratch=60,dents=1.):
+    a,b,ro,sp=MET[kind]; f=frac(170,170,6,.62); g=frac(14,14,4,.7); fine=frac(3,3,2)
+    h=h+(frac(60,60,2)-.5)*9*dents*rough+(g-.5)*1.5*rough+(fine-.5)*.75*rough
+    s=np.zeros((H,W),np.float32)
+    for _ in range(scratch):
+        x0,y0=(rng.random(2)*5.2-2.6); q=rng.random()*6.28; l=.08+rng.random()**2*.7; e=(x0+np.cos(q)*l,y0+np.sin(q)*l)
+        i0,i1=sorted((int((x0*R+CX)),int(e[0]*R+CX))); j0,j1=sorted((int((y0*R+CY)),int(e[1]*R+CY))); sl=np.s_[max(0,j0-4):j1+5,max(0,i0-4):i1+5]
+        if s[sl].size: s[sl]=np.maximum(s[sl],np.exp(-(seg(X[sl],Y[sl],(x0,y0),e)[0]*R/.75)**2)*(.3+.7*rng.random()))
+    h=h-s*1.8
+    t=np.clip(.15+.9*(f-.25)+.35*(g-.5),0,1); c=np.array(a)*(1-t[...,None])+np.array(b)*t[...,None]; c=c*np.array(tint)
+    # worn edges are bright, hollows hold rust and soot
+    worn=np.clip((h-blur(h,4))*.22,0,1)*(.4+.9*g); low=np.clip((blur(h,12)-h)*.14,0,1)
+    ru=np.clip(sm(.60-.25*rust,.80-.2*rust,frac(120,120,6,.68))*rust*1.15+low*rust,0,.88)
+    rc=np.array([.082,.031,.012])*(.35+1.2*g)[...,None]
+    if kind in('brass','gold','bronze'): rc=np.array([.026,.027,.017])*(.5+g)[...,None]
+    c=c*(1-ru[...,None])+rc*ru[...,None]; c=c+(worn*.30*(1-ru))[...,None]*(np.array(b)*1.8+.03)+ (s*.10*(1-ru))[...,None]*np.array(b)*3
+    o=shade(h,c,ro,1,1.); gl=shade(h,c*0,ro,sp,1.)
+    return shade(h,c,ro,0)+gl*(1-.85*ru)[...,None]*(.35+1.1*g)[...,None]
+def round_(d,wide,high): return high*np.sqrt(np.clip(1-np.clip(1+d*R/wide,0,1)**2,0,1))
+def bevel(d,wide,high): return high*sm(0,1,np.clip(-d*R/wide,0,1))
+def dome(px,py,r,high): return high*np.sqrt(np.clip(1-(np.hypot(px,py)/r)**2,0,1))
+def rivets(sc,pts,r,kind,tint=(1,1,1),square=False,rust=.35):
+    d=np.full((H,W),9.,np.float32); h=np.zeros((H,W),np.float32)
+    for x,y in pts:
+        if square: q=np.maximum(np.abs(X-x),np.abs(Y-y)); d=np.minimum(d,q-r); h=np.maximum(h,np.clip(1-q/r,0,1)*r*R*.75)
+        else: q=np.hypot(X-x,Y-y); d=np.minimum(d,q-r); h=np.maximum(h,dome(X-x,Y-y,r,r*R*.75))
+    sc.put(d,metal(h,kind,d,rust,.5,tint,20,.3),5,.8)
+def keyhole(sx=1.):
+    t=Y+.13*sx; d=np.hypot(X,t)-.155*sx; w=.062*sx+np.clip(t,0,1)*.13
+    return np.minimum(d,np.maximum(np.abs(X)-w,np.maximum(-t,t-.52*sx)))
+def hole(sc,sx=1.):
+    d=keyhole(sx); a=np.clip(.5-d*R/1.4,0,1)
+    # the thickness of the metal, lit at the lower right
+    inner=np.zeros((H,W,3),np.float32)+.004; wall=np.exp(np.minimum(d,0)*R/3.5)*(np.clip(X*.7+(Y-.1)*.7,0,1)*1.2)
+    inner+=np.clip(wall,0,.25)[...,None]*np.array([.30,.24,.17]); sc.rgb=sc.rgb*(1-a[...,None])+inner*a[...,None]
+def tools(pick,wrench,tint):
+    """as the lockpicks of the games: plain forged iron with a hook, and an eye for the ring"""
+    def tool(top,a,length,w0,w1,eye,hook,twist):
+        a=np.radians(a); ux,uy=np.sin(a),-np.cos(a); px,py=X-top[0],Y-top[1]; s=px*ux+py*uy; t=px*-uy+py*ux
+        w=w0+(w1-w0)*np.clip(s/length,0,1); bar=np.maximum(np.abs(t)-w,np.maximum(-s,s-length)); d=bar; h=round_(bar,w1*R,w1*R*1.0)
+        if hook: q=box(s-.02,t-hook/2,.030,abs(hook)/2+.02,.01); d=np.minimum(d,q); h=np.maximum(h,round_(q,.03*R,.03*R))
+        e=np.abs(np.hypot(s-length-eye*.85,t)-eye)-w1*.92; d=np.minimum(d,e); h=np.maximum(h,round_(e,w1*R,w1*R*1.1))
+        # the eye is the end of the rod, bent round: it lies on the shaft
+        k=box(s-length+.06,t,.055,w1*1.35,.02); d=np.minimum(d,k); h=np.maximum(h,round_(k,w1*R,w1*R*1.25))
+        tw=(s>length*.52)&(s<length*.90)&(bar<0); h=np.where(tw&twist,h+2.6*np.sin((s*3.2+t*2.2)*6.283*2.3),h)
+        return d,h
+    sc=wrench; d,h=tool((0,.30),104,1.75,.050,.060,.13,0,False)
+    q=np.maximum(np.abs(X)-.05,np.abs(Y-.26)-.09); d=np.minimum(d,q); h=np.maximum(h,round_(q,.05*R,.05*R))
+    sc.put(d,metal(h,'iron',d,.45,.7,tint,50,.5)*1.15,9,.65)
+    sc=pick; d,h=tool((0,-.12),0,2.25,.022,.052,.14,-.085,True)
+    sc.put(d,metal(h,'steel',d,.28,.6,tint,50,.4)*.95,9,.65)
+def plug(sc,r,kind,tint,rust,lines=(.62,)):
+    d=RR-r; sc.put(d-.035,np.zeros((H,W,3))+.004,0)
+    if not sc.turning: return
+    sc=sc.turning; h=bevel(d,7,6)
+    for l in lines: h=h-3.5*np.exp(-((RR-r*l)*R/2.2)**2)
+    h=h-6*np.exp(-(np.maximum(np.abs(X)-.012,np.abs(Y+r*.86)-r*.055).clip(0)*R/1.6)**2)
+    k=keyhole(min(1,r*1.12)); h=h+6*np.exp(-((k*R-9)/5.5)**2); sc.put(d,metal(h,kind,d,rust,.8,tint,45,.7),0); hole(sc,min(1,r*1.12))
+# the iron of each game: its tint, and which one the bands are made of
+GAME=dict(g1=(0,(.90,.97,1.08),'iron'),g2=(0,(1.10,.98,.94),'brown'),km=(0,(1,1,1),'black'))
+def simple(sc,g):
+    _,tint,iron=GAME[g]
+    wob=(frac(120,120,4)-.5)*.13; d=box(X-.02,Y+.02,1.42,1.52,.08)+wob
+    d=np.maximum(d,(X-Y*1.0)-2.72+wob*.6)     # a corner has broken off
+    h=bevel(d,6,7)+(frac(210,210,3)-.5)*15
+    h=h+14*sm(1.75,2.55,-X+Y)                   # and one is bent up
+    sc.put(d,metal(h,'iron',d,.50,1.1,tuple(np.array(tint)*[.92,.80,.72]),70,1.1),12)
+    rivets(sc,[(-1.16,-1.27),(1.13,-1.20),(-1.20,1.22),(1.02,1.18)],.105,'iron',tint,rust=.45)
+    plug(sc,.74,'iron',tint,.42,())
+def solid(sc,g):
+    _,tint,iron=GAME[g]
+    # a band goes around the chest
+    d=np.maximum(np.abs(Y)-.60,np.abs(X)-2.42-.16*np.cos(np.clip(Y/.6,-1,1)*3.14159))+(frac(300,300,2)-.5)*.02; h=bevel(d,10,9)-4*np.exp(-((np.abs(Y)-.47)*R/3)**2); sc.put(d,metal(h,iron,d,.45,1,tint,60),12)
+    rivets(sc,[(x*s,y) for x in(2.0,) for s in(-1,1) for y in(-.27,.27)],.085,iron,tint)
+    d=box(X,Y,1.56,1.62,.10)+(frac(200,200,3)-.5)*.02; h=bevel(d,11,13); f=box(X,Y,1.30,1.36,.06); h=h-9*sm(.0,-.045,f)+0
+    sc.put(d,metal(h,iron if g!='g2' else 'iron',d,.38,.9,tint,90),15)
+    rivets(sc,[(sx*1.02,sy*1.08) for sx in(-1,1) for sy in(-1,1)],.135,'iron',tint,rust=.25)
+    e=np.abs(RR-.97)-.085; h=round_(e,.085*R,11); sc.put(e,metal(h,'iron',e,.3,.6,tint,30),6)
+    plug(sc,.86,'iron',tint,.32,(.70,))
+def master(sc,g):
+    _,tint,iron=GAME[g]
+    ax,ay=np.abs(X),np.abs(Y)
+    # wrought work as on the doors of the city: a stem, two scrolls and a leaf at the end
+    d=np.full((H,W),9.,np.float32)
+    d=np.minimum(d,path(ax,Y,[(1.3,0),(3.05,0)],.125,.085))
+    for s in(-1,1):
+        p=[(1.55,0),(1.80,s*.10),(2.02,s*.30),(2.12,s*.55)]; c=spiral(1.84,s*.60,.285,0 if s>0 else 0,.95,s,.22); d=np.minimum(d,path(ax,Y,p+c,.085,.050))
+        d=np.minimum(d,np.hypot(ax-1.84,Y-s*.60)-.095)
+        p=[(2.35,0),(2.55,s*.07),(2.70,s*.20)]; c=spiral(2.52,s*.25,.185,-.27*s,.85,s,.25); d=np.minimum(d,path(ax,Y,p+c,.062,.040))
+    leaf=np.minimum.reduce([np.hypot((ax-3.28)/1.65,Y)-.115,np.hypot(ax-3.13,Y-.15)-.09,np.hypot(ax-3.13,Y+.15)-.09])
+    d=np.minimum(d,leaf); flower=np.hypot(ax-2.24,Y)-(.135+.030*np.cos(6*np.arctan2(Y,ax-2.24))); d=np.minimum(d,flower)
+    h=round_(d,.105*R,13)+np.where(flower<0,5+dome(ax-2.24,Y,.06,8),0); sc.put(d,metal(h,iron,d,.28,.7,tint,50,.6),11)
+    # the plate: a shield with drawn out points
+    d=box(X,Y,1.42,1.50-.10*np.cos(np.clip(X,-1.42,1.42)*4.4),.05); d=np.maximum(d,-(np.hypot(ax-1.47,ay-1.55)-.27))
+    h=bevel(d,10,12)-5*np.exp(-((d*R+20)/2.6)**2)-3*np.exp(-((d*R+27)/2)**2)
+    # vines are cut into the corners
+    e=np.full((H,W),9.,np.float32)
+    for s in(1,):
+        e=np.minimum(e,path(ax,ay,spiral(1.02,.80,.0001,2.2,1.05,1,.2),.0,.0)); e=np.minimum(e,path(ax,ay,spiral(.90,1.06,.165,.4,-1.1,1,.18),.022,.013))
+    h=h-5*sm(.012,-.012,e); sc.put(d,metal(h,iron if g!='g2' else 'iron',d,.18,.6,tint,70,.6),15)
+    rivets(sc,[(sx*1.24,sy*1.06) for sx in(-1,1) for sy in(-1,1)]+[(0,-1.33),(0,1.33)],.07,'brass',rust=.3)
+    e=np.abs(RR-1.055)-.105; h=round_(e,.105*R,12); b=(AN*30/6.283)%1-.5; h=h+4*np.cos((AN*44+ (RR-1.055)*22))  # a cord
+    sc.put(e,metal(h,'brass',e,.45,.4,scratch=30,dents=.3),7)
+    plug(sc,.93,'brass',(1,1,1),.35,(.80,.76))
+def legend(sc,g):
+    _,tint,iron=GAME[g]
+    # the wheel of blades from the doors of the old temple
+    d=RR-2.02+(frac(160,160,3)-.5)*.02; h=bevel(d,12,14)-10*sm(1.80,1.76,RR); base=metal(h,iron,d,.25,1,tint,80); sc.put(d,base,18)
+    n=12; e=np.full((H,W),9.,np.float32); hh=np.zeros((H,W),np.float32)
+    for i in range(n):
+        a=i*6.283/n; c,s=np.cos(a),np.sin(a); px,py=X*c+Y*s,-X*s+Y*c     # blade points up, bends to the right
+        o=np.maximum(np.hypot(px+.02,py+1.45)-.365,-(np.hypot(px-.36,py+1.60)-.33)); o=np.maximum(o,-(RR-1.17)); hh=np.where(o<0,round_(o,.24*R,20)+3*sm(-.10,-.02,o),hh); e=np.minimum(e,o)
+    sc.put(e,metal(hh,'bronze',e,.5,.9,scratch=60,dents=.6),7)
+    rivets(sc,[(np.sin(i*6.283/30)*1.905,-np.cos(i*6.283/30)*1.905) for i in range(30)],.088,'bronze',rust=.4)
+    e=np.abs(RR-1.10)-.085; sc.put(e,metal(round_(e,.085*R,12)+3*np.cos(AN*60),'gold',e,.35,.4,scratch=30,dents=.3),7)
+    plug(sc,1.0,'steel',(.80,.80,.84),.18,(.83,.79))
+TIERS=dict(simple=simple,solid=solid,master=master,legend=legend)
 
 def dxt3(im):
     """rgba 0..255 -> the bytes of DXT3: 4 bits of alpha for each pixel, two colors and two bits for each pixel"""
@@ -100,194 +223,36 @@ def save_dxt(im, path):
         f.write(np.array([im.shape[1], im.shape[0], len(levels)], '<u4').tobytes())
         for l in levels: f.write(dxt3(l))
 
-def encode(rgb, alpha, path, size, grain=True):
-    # soot and grease, coarse and fine
-    if grain:
-        H, W = alpha.shape
-        rgb = rgb * (0.62 + 0.62 * fractal(W, H, 40, 5, .7) ** 1.3)[..., None] * (0.86 + 0.28 * rng.random((H, W)))[..., None]
-    rgb = 1 - np.exp(-rgb * 2.1)
-    # a steeper middle
-    rgb = rgb * rgb * (3 - 2 * rgb) * .55 + rgb * .45
-    rgb = np.clip(rgb, 0, 1) ** (1 / 2.2)
-    a = np.dstack([rgb * alpha[..., None], alpha])
-    im = np.stack([np.asarray(Image.fromarray((a[..., i] * 255).astype(np.float32)).resize(size, Image.LANCZOS)) for i in range(4)], 2)
-    al = np.clip(im[..., 3:4], 0, 255); im = np.concatenate([np.clip(im[..., :3] / np.maximum(al / 255, 1 / 255), 0, 255), al], 2)
-    Image.fromarray(im.astype(np.uint8), 'RGBA').save(path, optimize=True)
-    save_dxt(im, path.replace('.png', '.dxt'))
-    print(path, size)
 
-RUNES = [  # strokes in a box of -1..1, in the manner of the runes of the games
-    [(-.5, -1, -.5, 1), (-.5, -1, .5, -.4), (.5, -.4, -.5, .1)], [(0, -1, 0, 1), (0, -.5, .6, -1), (0, 0, .6, -.5)],
-    [(-.5, -1, -.5, 1), (.5, -1, .5, 1), (-.5, -.3, .5, .3)], [(0, -1, 0, 1), (-.6, -.4, 0, -1), (.6, -.4, 0, -1)],
-    [(-.5, 1, 0, -1), (0, -1, .5, 1), (-.25, .2, .25, .2)], [(-.5, -1, .5, 0), (.5, 0, -.5, 1)],
-    [(0, -1, 0, 1), (-.6, -.3, .6, .3)], [(-.5, -1, -.5, 1), (-.5, -1, .4, -.5), (.4, -.5, -.5, 0), (-.5, 0, .5, 1)],
-    [(0, -1, .55, 0), (.55, 0, 0, 1), (0, 1, -.55, 0), (-.55, 0, 0, -1)], [(-.5, -1, .5, 1), (.5, -1, -.5, 1)],
-    [(0, -1, 0, 1), (0, 1, .55, .45), (0, 1, -.55, .45)], [(-.5, -1, -.5, .3), (-.5, .3, .5, -.3), (.5, -.3, .5, 1)]]
-
-# ================================================================ the plate: a cross of forged iron with four pointed ends
-def plate():
-    N, S = 2048, 1024
-    y, x = (np.mgrid[0:N, 0:N] - N / 2 + .5) / (N / 2)
-    r, ang = np.hypot(x, y), np.arctan2(x, -y)
-    # the same for all four arms
-    a4 = (ang + np.pi / 4) % (np.pi / 2) - np.pi / 4
-    u, v = r * np.sin(a4), r * np.cos(a4)
-    disc = r - .665
-    # a pointed arch: two circles that meet in the tip
-    arch = np.maximum(np.hypot(np.abs(u) + .20, v - .64) - .385, .5 - v)
-    neck = box(u, v - .6, .155, .2)
-    tip = np.maximum(np.abs(u) * 1.7 + (v - .97), .80 - v)
-    lobes = np.hypot(np.abs(u) - .215, v - .690) - .062
-    d = np.minimum.reduce([disc, arch, neck, tip, lobes])
-    d += (fractal(N, N, 90, 4) - .5) * .010
-    solid = d * N / 2
-    alpha = np.clip(.5 - solid / 1.6, 0, 1)
-    # the edge is beaten round, the face is hammered
-    h = 26 * (1 - np.exp(np.minimum(solid, 0) / 13))
-    hammer = np.zeros((N, N)); rr = rng.random
-    cells = 74
-    gx, gy = np.meshgrid(np.arange(-1, cells + 1), np.arange(-1, cells + 1))
-    cx, cy = (gx + rr(gx.shape)) * N / cells, (gy + rr(gx.shape)) * N / cells
-    depth = np.full((N, N), 1e9)
-    yy, xx = np.mgrid[0:N, 0:N]
-    for ox in range(-1, 2):
-        for oy in range(-1, 2):
-            ix, iy = np.clip(xx * cells // N + 1 + ox, 0, cells + 1), np.clip(yy * cells // N + 1 + oy, 0, cells + 1)
-            depth = np.minimum(depth, np.hypot(xx - cx[iy, ix], yy - cy[iy, ix]))
-    h += np.clip(depth / (N / cells), 0, 1) ** 2 * 5.5 * smooth(0, -30, solid)
-    # a raised rim around the hole of the cylinder, and a groove for the runes
-    material = np.zeros((N, N), int)
-    def ring(at, wide, up, soft=5):
-        nonlocal h
-        e = np.abs(r - at) - wide
-        h = np.where(e < soft * 3 / N * 2, np.maximum(h, 0) * smooth(0, soft * 2 / N, e) + (1 - smooth(0, soft * 2 / N, e)) * (24 + up * np.sqrt(np.clip(1 - ((r - at) / wide) ** 2, 0, 1))), h)
-        return e < 0
-    ring(.500, .115, -13)
-    gold1 = ring(.625, .020, 17); gold2 = ring(.395, .024, 20)
-    material[gold1 | gold2] = GOLD
-    glow = np.zeros((N, N))
-    # sixteen runes, cut in and filled with old gold
-    for i in range(16):
-        a = i * np.pi / 8 + np.pi / 16; c, s = np.cos(a), np.sin(a)
-        px, py = x - np.sin(a) * .505, y + np.cos(a) * .505
-        lx, ly = (px * c + py * s) / .052, (-px * s + py * c) / .068
-        near = (np.abs(lx) < 1.7) & (np.abs(ly) < 1.7)
-        q = np.full((N, N), 9.0)
-        for st in RUNES[(i * 5 + 2) % 12]: q[near] = np.minimum(q[near], segment(lx[near], ly[near], *st))
-        cut = 1 - smooth(.10, .24, q); h -= cut * 11; material[q < .20] = GOLD; glow += np.exp(-(q / .12) ** 2) + .35 * np.exp(-(q / .42) ** 2)
-    # pointed studs on the arms, and round ones between them
-    for i in range(4):
-        a = i * np.pi / 2
-        px, py = x - np.sin(a) * .775, y + np.cos(a) * .775
-        q = np.abs(px) + np.abs(py); h += np.where(q < .062, (.062 - q) / .062 * 40 + 6, 0) - 9 * np.exp(-((q - .072) / .012) ** 2); material[q < .060] = STEEL
-        a += np.pi / 4
-        px, py = x - np.sin(a) * .590, y + np.cos(a) * .590
-        # these sit on the outer ring
-        q = np.hypot(px, py); h = np.where(q < .040, 34 + np.sqrt(np.clip(1 - (q / .040) ** 2, 0, 1)) * 30, h - 9 * np.exp(-((q - .046) / .008) ** 2))
-        material[q < .040] = STEEL
-    # the face of the iron is rough everywhere
-    h += (fractal(N, N, 22, 4, .7) - .5) * 11 * np.where(material == GOLD, .35, 1)
-    # a carved line that follows the arms
-    for off in (30, 40): h -= 6.5 * np.exp(-((solid + off) / 2.6) ** 2) * (r > .66)
-    # scars of a long life
-    for _ in range(70):
-        a0, l0 = rng.random() * 6.28, rng.random() * .22 + .03; sx, sy = rng.random(2) * 1.7 - .85
-        bx0, bx1 = sorted(((sx, sx + np.cos(a0) * l0))); by0, by1 = sorted(((sy, sy + np.sin(a0) * l0)))
-        sl = np.s_[max(0, int((by0 + 1) * N / 2) - 8):int((by1 + 1) * N / 2) + 8, max(0, int((bx0 + 1) * N / 2) - 8):int((bx1 + 1) * N / 2) + 8]
-        if h[sl].size: h[sl] -= np.exp(-(segment(x[sl], y[sl], sx, sy, sx + np.cos(a0) * l0, sy + np.sin(a0) * l0) * N / 2 / 1.6) ** 2) * 4 * rng.random()
-    rust = smooth(.44, .74, fractal(N, N, 260, 7, .72)) * .8
-    rust = np.clip(rust + smooth(0, 14, blur(h, 18) - h) * .5, 0, .9) * np.where(material == GOLD, .35, 1)
-    hole = smooth(.372, .366, r)
-    rgb = light(h, material, .20, rust, fractal(N, N, 120, 6))
-    # verdigris in the corners of the gold
-    green = (material == GOLD) * smooth(.45, .62, fractal(N, N, 60, 4)) * .55
-    rgb = rgb * (1 - green[..., None]) + np.array([.05, .10, .068]) * green[..., None] * (rgb.mean(2, keepdims=True) * 5 + .25)
-    # the torch stands at the top left
-    rgb *= (1.55 - .95 * smooth(-1.3, 1.3, x * .7 + y * .85))[..., None]
-    rgb *= (1 - hole)[..., None]
-    encode(rgb, alpha, 'plate.png', (S, S))
-    # what glows in the runes while the lock turns
-    fire = np.clip(glow, 0, 1.3)[..., None] * np.array([1.0, .42, .10]) + (np.clip(glow - .8, 0, .5) * 1.1)[..., None]
-    encode(fire * .9, np.clip(glow * 1.2, 0, 1), 'runes.png', (S // 2, S // 2), False)
-
-# ================================================================ the cylinder: turns with the lock, so its light comes from the front
-def cylinder():
-    N, S = 1024, 512
-    y, x = (np.mgrid[0:N, 0:N] - N / 2 + .5) / (N / 2)
-    r, ang = np.hypot(x, y), np.arctan2(x, -y)
-    alpha = np.clip((.985 - r) * N / 2 / 1.6 + .5, 0, 1)
-    h = 22 * (1 - np.exp(-np.clip(.985 - r, 0, 1) * N / 2 / 9))
-    h += np.sin(r * 330) * .55 + (fractal(N, N, 10, 3) - .5) * 3
-    material = np.full((N, N), GOLD); material[r < .90] = IRON
-    h -= 9 * np.exp(-((r - .895) / .010) ** 2)
-    h -= 8 * np.exp(-((r - .56) / .010) ** 2) + 5 * np.exp(-((r - .53) / .006) ** 2)
-    # a star of eight points, the old sign of the smiths
-    a8 = (ang + np.pi / 8) % (np.pi / 4) - np.pi / 8
-    star = r * np.cos(a8) + np.abs(r * np.sin(a8)) * 1.9 - .86
-    inside = (star < 0) & (r > .57)
-    h += np.where(inside, np.clip(-star * 60, 0, 9), 0); material[inside] = GOLD
-    # the mark at the top shows how far it has been turned
-    q = np.hypot(x * 1.0, y + .73) ; h -= 14 * (1 - smooth(.035, .055, q)); material[q < .05] = STEEL
-    # the keyhole
-    ty = y + .13; d = np.hypot(x, ty) - .165
-    wide = .070 + np.clip(ty, 0, .60) * .105
-    d = np.minimum(d, np.maximum(np.abs(x) - wide, np.maximum(-ty, ty - .56)))
-    px = d * N / 2
-    h += 13 * np.exp(-((px - 11) / 8) ** 2); material[(px > 2) & (px < 20)] = GOLD
-    rust = smooth(.42, .76, fractal(N, N, 130, 6, .72)) * .7 * np.where(material == GOLD, .35, 1)
-    rgb = light(h, material, .22, rust, fractal(N, N, 80, 5), flat=True)
-    deep = smooth(1.5, -1.5, px)
-    # inside one can just see the pins
-    pins = .020 * smooth(.6, .9, np.cos(y * 52)) * smooth(0, -26, px) * smooth(.12, .0, np.abs(x))
-    rgb = rgb * (1 - deep[..., None]) + (np.array([.9, .7, .45]) * pins[..., None]) * deep[..., None]
-    encode(rgb, alpha, 'cylinder.png', (S, S))
-
-# ================================================================ the tools: the tip points up, the light goes along the picture
-def rod(path, W, H, S, shape):
-    y, x = np.mgrid[0:H, 0:W].astype(float) + .5
-    d, h, material, extra = shape(x, y)
-    alpha = np.clip(.5 - d / 1.6, 0, 1)
-    h = h + (fractal(W, H, 12, 3) - .5) * 2.5
-    rust = smooth(.52, .72, fractal(W, H, 90, 5, .6)) * .6 * np.where((material == LEATHER) | (material == BONE), 0, 1) * np.where(material == GOLD, .4, 1)
-    encode(light(h, material, .33, rust, fractal(W, H, 60, 5) * extra), alpha, path, S)
-
-def tube(d, wide): return np.sqrt(np.clip(1 - ((d + wide) / wide) ** 2, 0, 1)) * wide * .9
-
-def pick():
-    W, H = 256, 2048
-    def shape(x, y):
-        cx = W / 2
-        # the hook: thin steel that bends a little to the side at the end
-        bend = 16 * np.exp(-(y - 20) / 60) ; w = 7 + 9 * smooth(40, 1000, y)
-        blade = np.where(y < 1130, np.abs(x - cx - bend) - w, 99); blade = np.maximum(blade, 14 - y)
-        hook = segment(x, y, cx + 14, 22, cx + 34, 40) - 7
-        blade = np.minimum(blade, hook)
-        collar = box(x - cx, y - 1150, 38, 36, 12); collar2 = box(x - cx, y - 1880, 44, 30, 12)
-        swell = 40 + 9 * np.sin((y - 1190) / 690 * np.pi)
-        grip = np.maximum(np.abs(x - cx) - swell, np.maximum(1170 - y, y - 1880))
-        ring = np.abs(np.hypot(x - cx, y - 1965) - 40) - 13
-        d = np.minimum.reduce([blade, collar, collar2, grip, ring])
-        m = np.full(x.shape, STEEL); h = tube(blade, w)
-        h = np.where(grip < 0, tube(grip, swell), h); m[grip < 0] = LEATHER
-        # leather straps wound around it
-        t = ((y + (x - cx) * .45) / 58) % 1; h = np.where(grip < 0, h - 9 * np.exp(-((t - .5) / .09) ** 2) + 3 * np.sin(t * np.pi * 2 + 1.5), h)
-        for c in (collar, collar2): h = np.where(c < 0, tube(c, 38) + 9, h); m[c < 0] = GOLD
-        h = np.where(c2 := (ring < 0), tube(ring, 13), h); m[c2] = IRON
-        return d, h, m, np.where(m == LEATHER, 1.25, 1.0)
-    rod('pick.png', W, H, (128, 1024), shape)
-
-def wrench():
-    # an L of flat iron: the short arm sits in the keyhole, the long one goes to the right
-    W, H = 1024, 512
-    def shape(x, y):
-        a = segment(x, y, 70, 40, 70, 330) - 19; b = segment(x, y, 130, 400, 960, 330) - (19 + 9 * smooth(300, 960, x))
-        t = np.linspace(0, 1, 14); d = np.minimum(a, b)
-        bx, by = (1 - t) ** 2 * 70 + 2 * t * (1 - t) * 66 + t * t * 130, (1 - t) ** 2 * 330 + 2 * t * (1 - t) * 404 + t * t * 400
-        for i in range(13): d = np.minimum(d, segment(x, y, bx[i], by[i], bx[i + 1], by[i + 1]) - 19)
-        end = np.abs(np.hypot(x - 975, y - 328) - 24) - 13; d = np.minimum(d, end)
-        h = np.minimum(tube(d, 20) * 1.1, 13); m = np.full(x.shape, IRON)
-        for at in (560, 610, 660): h -= 5 * np.exp(-((x - at) / 4) ** 2)
-        return d, h, m, np.full(x.shape, 1.5)
-    rod('wrench.png', W, H, (512, 256), shape)
-
-if __name__ == '__main__': plate(); cylinder(); pick(); wrench()
+def tone(rgb):
+    rgb=np.clip(1-np.exp(-rgb*1.75),0,1)**(1/2.2); rgb=rgb*.25+.75*rgb*rgb*(3-2*rgb); g=(rgb@np.array([.3,.59,.11]))[...,None]
+    return np.clip(g+(rgb-g)*.90,0,1)
+def export(sc,at,size,texel,path):
+    """at: which place (in units of R) lies in the middle of the picture, size: of the picture, texel: pixels of the large one in each of its own"""
+    w,h=size; bw,bh=int(w*texel),int(h*texel); x0,y0=int(round(CX+at[0]*R-bw/2)),int(round(CY+at[1]*R-bh/2)); p=max(bw,bh)
+    cut=lambda a:np.asarray(Image.fromarray(np.pad(a,p)[y0+p:y0+p+bh,x0+p:x0+p+bw].astype(np.float32)).resize(size,Image.BOX))
+    c=tone(sc.rgb/np.maximum(sc.a,.02)[...,None])*sc.a[...,None]; a=cut(sc.a); q=np.stack([cut(c[...,i]) for i in range(3)],2)/np.maximum(a,.004)[...,None]
+    # crisp, as painted by hand
+    b=(np.roll(q,1,0)+np.roll(q,-1,0)+np.roll(q,1,1)+np.roll(q,-1,1))/4
+    q=np.clip(((np.clip(q+(q-b)*.95,0,1)-.5)*1.15+.47)*.80,0,1); a=np.clip((a-.5)*1.5+.5,0,1)
+    im=np.dstack([q,a])*255; save_dxt(im,path); return Image.fromarray(im.astype(np.uint8),'RGBA')
+# pixels of the screen for each one of the picture, then the sizes of plate, plug, pick and wrench. The same numbers are in src/Skin.cpp
+SIZE=2.25,(512,512),(256,256),(64,256),(256,128)
+PICK_AT,WRENCH_AT=(0,-1.40),(1.0,.55)
+def make(g,t):
+    global rng
+    rng=np.random.default_rng(5); texel,plate,plug_,pick,wrench=SIZE; os.makedirs(g,exist_ok=True)
+    if t=='tools':
+        a,b=Scene(),Scene(); torch(-.62,-.45,.62); tools(a,b,GAME[g][1])
+        return [export(a,PICK_AT,pick,texel,f'{g}/pick.dxt'),export(b,WRENCH_AT,wrench,texel,f'{g}/wrench.dxt')]
+    sc=Scene(); torch(-.55,-.62,.56); TIERS[t](sc,g); out=[export(sc,(0,0),plate,texel,f'{g}/{t}.dxt')]
+    # once more, with the light nearly from the front: this part turns
+    rng=np.random.default_rng(5); sc=Scene(); sc.turning=Scene(); torch(-.30,-.34,.75); TIERS[t](sc,g); sc.turning.rgb*=.50; out.append(export(sc.turning,(0,0),plug_,texel,f'{g}/{t}_plug.dxt')); return out
+if __name__=='__main__':
+    from concurrent.futures import ProcessPoolExecutor
+    jobs=[(g,t) for g in GAME for t in (*TIERS,'tools')]
+    with ProcessPoolExecutor(4) as pool: done=list(pool.map(make,*zip(*jobs)))
+    for g in GAME:
+        im=[i for (k,_),l in zip(jobs,done) if k==g for i in l]; o=Image.new('RGBA',(sum(i.width for i in im),max(i.height for i in im))); x=0
+        for i in im: o.paste(i,(x,0)); x+=i.width
+        o.save(f'{g}/preview.png',optimize=True)

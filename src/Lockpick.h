@@ -13,5 +13,6 @@ namespace ENGINE {
 
   // Test.cpp - only does something with the environment variable ZLOCKPICK_TEST
   void Test_OnFrame();
+  int Test_Level(int level);
   void Test_Play(oCMobLockable* mob, float& move, bool& turning);
 }

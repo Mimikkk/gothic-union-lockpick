@@ -1,4 +1,4 @@
-// The Gothic look of the lock: a plate of forged iron with runes, painted by art\lock.py. The pictures are inside the DLL, so nothing has
+// The Gothic look of the lock: four locks of forged iron, from simple to legendary, painted by art\lock.py. The pictures are inside the DLL, so nothing has
 // to be installed next to it. They become textures of the engine, and so they work with every renderer.
 #include <Windows.h>
 #include <Union/Hook.h>
@@ -6,6 +6,7 @@
 #include "Engine.h"
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include "Draw.h"
 #include "Lockpick.h"
 
@@ -97,28 +98,43 @@ template <class F> void Shade(zCTexture* white, Place c, float r0, float r1, flo
   }
 }
 
-zCTexture* g_plate = nullptr, * g_runes = nullptr, * g_cylinder = nullptr, * g_pick = nullptr, * g_wrench = nullptr, * g_plain = nullptr;
+struct Lock { zCTexture* plate = nullptr, * plug = nullptr; bool tried = false; };
+Lock g_locks[4];
+zCTexture* g_pick = nullptr, * g_wrench = nullptr, * g_plain = nullptr;
 
-bool Ready() {
-  static bool tried = false, ready = false;
-  if (tried) return ready;
-  tried = true;
-  g_plate = MakeTexture("PLATE");
-  g_runes = MakeTexture("RUNES");
-  g_cylinder = MakeTexture("CYLINDER");
-  g_pick = MakeTexture("PICK");
-  g_wrench = MakeTexture("WRENCH");
-  zSTRING white("WHITE.TGA");
-  g_plain = zCTexture::Load(white, 0);
-  ready = g_plate && g_runes && g_cylinder && g_pick && g_wrench && g_plain;
-  if (ready) Log("the Gothic look is ready");
-  return ready;
+// what a picture covers, in units of the largest plug. The same numbers are in art\lock.py
+constexpr float kUnit = 165;
+struct Size { float w, h; };
+constexpr Size Covers(float w, float h) { return { w * 2.25f / kUnit, h * 2.25f / kUnit }; }
+constexpr Size kPlate = Covers(512, 512), kPlug = Covers(256, 256), kPick = Covers(64, 256), kWrench = Covers(256, 128);
+// the middle of the pictures of the tools, and the size of the plug in each lock
+constexpr float kPickAt = -1.40f, kWrenchX = 1.0f, kWrenchY = 0.55f, kPlugSize[4] = { 0.74f, 0.86f, 0.93f, 1.0f };
+
+bool Ready(int level, bool archolos) {
+  static const char* const names[4] = { "SIMPLE", "SOLID", "MASTER", "LEGEND" };
+  const std::string game = archolos ? "KM_" : "";
+  static bool tried = false;
+  if (!tried) {
+    tried = true;
+    g_pick = MakeTexture((game + "PICK").c_str());
+    g_wrench = MakeTexture((game + "WRENCH").c_str());
+    zSTRING white("WHITE.TGA");
+    g_plain = zCTexture::Load(white, 0);
+  }
+  Lock& l = g_locks[level];
+  if (!l.tried) {
+    l.tried = true;
+    l.plate = MakeTexture((game + names[level]).c_str());
+    l.plug = MakeTexture((game + names[level] + "_PLUG").c_str());
+    if (l.plate && l.plug) Log("the look of the %s lock is ready%s", names[level], archolos ? ", Archolos" : "");
+  }
+  return l.plate && l.plug && g_pick && g_wrench && g_plain;
 }
 
 } // namespace
 
 bool DrawLockGothic(const LockPicture& p) {
-  if (!zrenderer || !Ready()) return false;
+  if (!zrenderer || !Ready(p.level, p.archolos)) return false;
   if (p.strength <= 0) return true;
 
   const zTRnd_AlphaBlendFunc oldBlend = zrenderer->GetAlphaBlendFunc();
@@ -129,44 +145,40 @@ bool DrawLockGothic(const LockPicture& p) {
   zrenderer->SetZBufferWriteEnabled(FALSE);
 
   const float w = (float)zrenderer->vid_xdim, h = (float)zrenderer->vid_ydim;
-  // r is the radius of the cylinder, 0.366 of the plate
-  const float r = h * 0.142f, plate = r / 0.366f, s = p.strength;
-  const Place c = { w * 0.5f, h * 0.465f };
+  // r is one unit, about the radius of the plug
+  const float r = h * kUnit / 1080, s = p.strength, plug = r * kPlugSize[p.level];
+  const Place c = { w * 0.5f, h * 0.47f };
   const float turn = p.turn * kHalfTurn / 180;
+  const Lock& lock = g_locks[p.level];
   // the torch flickers
   const float torch = 1.0f - 0.05f * (1 + sinf(p.time * 9.1f) * 0.6f + sinf(p.time * 15.7f) * 0.4f);
 
   // the world behind gets dark, darker towards the lock
   Put(g_plain, { 0, 0 }, w, h, 0, 0, 0, 0.02f, 0.012f, 0, 0.52f * s);
-  Shade(g_plain, c, 0, h * 0.55f, s, [](float) { return -1.0f; }, 0.75f, 0.0f);
+  Shade(g_plain, c, 0, h * 0.58f, s, [](float) { return -1.0f; }, 0.70f, 0.0f);
   // the shadow of the plate
-  Put(g_plate, { c.x + r * 0.07f, c.y + r * 0.11f }, plate * 2.03f, plate * 2.03f, 0.5f, 0.5f, 0, 0, 0, 0, 0.6f * s);
-  Put(g_plate, c, plate * 2, plate * 2, 0.5f, 0.5f, 0, torch, torch, torch, s);
-  // the runes glow as far as the lock turns, and shiver when it is stuck
-  const float glow = std::clamp(p.turn / 90, 0.0f, 1.0f) * (p.stuck ? 0.75f + 0.25f * sinf(p.time * 42) : 1.0f);
-  if (glow > 0.01f) {
-    zrenderer->SetAlphaBlendFunc(zRND_ALPHA_FUNC_ADD);
-    Put(g_runes, c, plate * 2, plate * 2, 0.5f, 0.5f, 0, 1, 1, 1, glow * s);
-    zrenderer->SetAlphaBlendFunc(zRND_ALPHA_FUNC_BLEND);
-  }
+  Put(lock.plate, { c.x + r * 0.05f, c.y + r * 0.08f }, r * kPlate.w, r * kPlate.h, 0.5f, 0.5f, 0, 0, 0, 0, 0.6f * s);
+  Put(lock.plate, c, r * kPlate.w, r * kPlate.h, 0.5f, 0.5f, 0, torch, torch, torch, s);
 
-  Put(g_cylinder, c, r * 2.02f, r * 2.02f, 0.5f, 0.5f, turn, torch, torch, torch, s);
-  // the light on the cylinder stays where the torch is, only the metal turns below it
-  Shade(g_plain, c, r * 0.30f, r * 0.98f, s, [](float a) { const float k = cosf(a + kHalfTurn / 4); return k > 0 ? 0.30f * k * k * k : 0.0f; }, 0.0f, 1.0f);
-  Shade(g_plain, c, r * 0.20f, r * 0.98f, s, [](float a) { const float k = cosf(a + kHalfTurn / 4); return k < 0 ? 0.60f * k : 0.0f; }, 0.1f, 1.0f);
+  Put(lock.plug, c, r * kPlug.w, r * kPlug.h, 0.5f, 0.5f, turn, torch, torch, torch, s);
+  // the light on the plug stays where the torch is, only the metal turns below it
+  Shade(g_plain, c, plug * 0.30f, plug * 0.98f, s, [](float a) { const float k = cosf(a + kHalfTurn / 4); return k > 0 ? 0.10f * k * k * k : 0.0f; }, 0.0f, 1.0f);
+  Shade(g_plain, c, plug * 0.20f, plug * 0.98f, s, [](float a) { const float k = cosf(a + kHalfTurn / 4); return k < 0 ? 0.35f * k : 0.0f; }, 0.1f, 1.0f);
   // the plate throws its shadow into the hole
-  Shade(g_plain, c, r * 0.90f, r * 1.0f, s, [](float a) { return -0.75f * (0.35f + 0.65f * std::max(0.0f, cosf(a + kHalfTurn / 4))); }, 0.0f, 1.0f);
+  Shade(g_plain, c, plug * 0.90f, plug * 1.0f, s, [](float a) { return -0.75f * (0.35f + 0.65f * std::max(0.0f, cosf(a + kHalfTurn / 4))); }, 0.0f, 1.0f);
 
-  const Place hold = Turned(c, -r * 0.34f, turn), top = Turned(c, r * 0.13f, turn);
-  Put(g_wrench, { hold.x + r * 0.03f, hold.y + r * 0.05f }, r * 2.3f, r * 1.15f, 70.0f / 1024, 60.0f / 512, turn, 0, 0, 0, 0.5f * s);
-  Put(g_wrench, hold, r * 2.3f, r * 1.15f, 70.0f / 1024, 60.0f / 512, turn, torch, torch, torch, s);
+  // the wrench sits in the keyhole and turns with the plug
+  const float wx = 0.5f - kWrenchX / kWrench.w, wy = 0.5f - kWrenchY / kWrench.h;
+  Put(g_wrench, { c.x + r * 0.04f, c.y + r * 0.06f }, r * kWrench.w, r * kWrench.h, wx, wy, turn, 0, 0, 0, 0.5f * s);
+  Put(g_wrench, c, r * kWrench.w, r * kWrench.h, wx, wy, turn, torch, torch, torch, s);
 
   // the pick trembles against a stuck lock and gets hot before it breaks
+  const Place top = Turned(c, r * 0.12f, turn);
   float angle = p.pick * kHalfTurn / 180;
   if (p.stuck) angle += sinf(p.time * 95) * (0.010f + 0.028f * p.wear);
-  const float hot = p.stuck ? 0.25f + 0.75f * p.wear : 0.45f * p.wear, wide = r * 0.36f, length = r * 2.45f;
-  Put(g_pick, { top.x + r * 0.04f, top.y + r * 0.07f }, wide, length, 0.5f, 0.012f, angle + kHalfTurn, 0, 0, 0, 0.45f * s);
-  Put(g_pick, top, wide, length, 0.5f, 0.012f, angle + kHalfTurn, torch, torch * (1 - 0.55f * hot), torch * (1 - 0.75f * hot), s);
+  const float hot = p.stuck ? 0.25f + 0.75f * p.wear : 0.45f * p.wear, py = 0.5f + (-0.12f - kPickAt) / kPick.h;
+  Put(g_pick, { top.x + r * 0.04f, top.y + r * 0.07f }, r * kPick.w, r * kPick.h, 0.5f, py, angle, 0, 0, 0, 0.45f * s);
+  Put(g_pick, top, r * kPick.w, r * kPick.h, 0.5f, py, angle, torch, torch * (1 - 0.55f * hot), torch * (1 - 0.75f * hot), s);
 
   zrenderer->SetAlphaBlendFunc(oldBlend);
   zrenderer->SetZBufferCompare(oldCompare);

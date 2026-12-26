@@ -7,9 +7,10 @@ remembering a row of "left" and "right".
 
 [![Picking the lock of a chest: a pick breaks, then the lock opens](docs/demo.webp)](docs/demo.mp4)
 
-Click for the video with sound. It shows the brass look of the first version. This is the new one, in the style of Gothic:
+Click for the video with sound. It shows the brass look of the first version. Now there are four locks, painted after the doors and
+chests of the games. The harder a lock is, the richer it looks:
 
-![A lock plate of iron with runes, in Gothic I](docs/gothic1.png)
+![The simple, the solid, the masterly and the legendary lock in Gothic I](docs/looks.jpg)
 
 **Move the pick, then try to turn the lock.** The closer the pick is to the right place, the further the lock turns. In the right
 place it opens. If the lock is stuck and you keep pushing, the pick wears out, turns red and breaks.
@@ -42,7 +43,7 @@ Saves do not change, and it can be added or removed at any time.
 | Entry | Default | |
 |---|---|---|
 | `Difficulty` | `easy` | `easy` (łatwa) or `medium` (średnia) |
-| `Look` | `gothic` | `gothic` = iron and runes, `brass` = the look of the first version |
+| `Look` | `gothic` | `gothic` = four locks of iron, from simple to legendary, `brass` = the look of the first version |
 | `MouseSpeed` | `1.0` | how far the mouse moves the pick |
 | `Enabled` | `1` | `0` = the original locks |
 
@@ -70,7 +71,7 @@ The screen names the lock itself: simple, solid, masterly or legendary. With mor
 ## Development
 
 `tools\common.ps1` has the paths. Build: `. tools\common.ps1; Invoke-Build` for Archolos and Gothic II. For Gothic I run CMake with `-DENGINE=G1` and a folder of its own
-(`-B build-g1`), in a Visual Studio prompt for x86. The textures of the lock are made by `art/lock.py`.
+(`-B build-g1`), in a Visual Studio prompt for x86. The pictures of the locks are painted by `art/lock.py`.
 
 | Test | |
 |---|---|
@@ -82,5 +83,5 @@ The screen names the lock itself: simple, solid, masterly or legendary. With mor
 
 `System\zLockpick.log` lists every lock that was tried.
 
-Tested with all three games in a borderless window at 1920 x 1080, on one PC: a test player opened 6 locks in Gothic I, 5 in Gothic II, and 1 with
-version 1.2 in Archolos (more with the versions before). A gamepad was not tested.
+Tested with all three games in a borderless window at 1920 x 1080, on one PC: a test player opened 4 locks with
+version 1.3 in Gothic I, 2 in Gothic II and 3 in Archolos (more with the versions before). A gamepad was not tested.
