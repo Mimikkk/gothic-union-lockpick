@@ -78,7 +78,7 @@ The screen names the lock itself: simple, solid, masterly or legendary. With mor
 | `tools\test.ps1` | A test player in the real game breaks a pick and opens chests and doors. Needs [gothic-union-fastsave](https://github.com/Mimikkk/gothic-union-fastsave) next to this folder |
 | `tools\test.ps1 -Keys` | The same with the real mouse and keyboard, also leaving with S |
 | `tools\test.ps1 -Last` | The last pick breaks |
-| `tools	est.ps1 -Lock DAGOBERT_CHEST` | One lock by its name |
+| `tools\test.ps1 -Lock DAGOBERT_CHEST` | One lock by its name |
 
 `System\zLockpick.log` lists every lock that was tried.
 
