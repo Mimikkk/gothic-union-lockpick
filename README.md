@@ -1,4 +1,4 @@
-# archolos-lockpick
+# gothic-union-lockpick
 
 Also on [Nexus Mods](https://www.nexusmods.com/gothic2/mods/192).
 
@@ -24,10 +24,11 @@ place it opens. If the lock is stuck and you keep pushing, the pick wears out, t
 
 | Game | File |
 |---|---|
-| *The Chronicles of Myrtana: Archolos*, *Gothic II: Night of the Raven* (2.6) | `build\zLockpick.dll` |
-| *Gothic I* (1.08k_mod) | `build-g1\zLockpick.dll` |
+| *The Chronicles of Myrtana: Archolos*, *Gothic II: Night of the Raven* (2.6) | `zLockpick-<version>-Gothic2-Archolos.zip` |
+| *Gothic I* (1.08k_mod) | `zLockpick-<version>-Gothic1.zip` |
 
-Copy the file for your game to `System\Autorun\` in the folder of the game. Create the folder if it does not exist. Archolos already
+Download the package for your game from the [latest release](https://github.com/Mimikkk/gothic-union-lockpick/releases/latest), close the game and unpack it into the
+folder of the game. The file ends up at `System\Autorun\zLockpick.dll`. Archolos already
 has [Union](https://worldofplayers.ru/threads/40376/), which loads the plugin; Gothic I and II need it installed first. A file for the
 wrong engine does nothing.
 
@@ -74,7 +75,7 @@ The screen names the lock itself: simple, solid, masterly or legendary. With mor
 | Test | |
 |---|---|
 | `build\rules_test.exe` | The rules without the game (`src/Rules.h`), and a simulated careful player |
-| `tools\test.ps1` | A test player in the real game breaks a pick and opens chests and doors. Needs [archolos-fastsave](https://github.com/Mimikkk/archolos-fastsave) next to this folder |
+| `tools\test.ps1` | A test player in the real game breaks a pick and opens chests and doors. Needs [gothic-union-fastsave](https://github.com/Mimikkk/gothic-union-fastsave) next to this folder |
 | `tools\test.ps1 -Keys` | The same with the real mouse and keyboard, also leaving with S |
 | `tools\test.ps1 -Last` | The last pick breaks |
 | `tools	est.ps1 -Lock DAGOBERT_CHEST` | One lock by its name |
