@@ -1,10 +1,10 @@
 # gothic-union-lockpick
 
-A Union plugin for *The Chronicles of Myrtana: Archolos*, *Gothic II: Night of the Raven* and *Gothic I*. You pick a lock by feeling for the right angle, as in Skyrim, instead of remembering "left, left, right".
+Skyrim-like lock picking for *Gothic I*, *Gothic II: Night of the Raven* and *The Chronicles of Myrtana: Archolos*. A Union plugin: you feel for the right angle instead of remembering "left, left, right".
 
 [![Four locks are picked in Gothic I](docs/demo.webp)](docs/demo.mp4)
 
-Move the pick and try to turn the lock. The closer you are to the right angle, the further it turns. If it is stuck and you keep pushing, the pick turns red and breaks.
+Move the pick, then turn the lock. The closer you are, the further it turns. Push too long in the wrong place and the pick breaks.
 
 | | |
 |---|---|
@@ -12,21 +12,19 @@ Move the pick and try to turn the lock. The closer you are to the right angle, t
 | W, or the action key | turn the lock |
 | S | leave |
 
-Harder locks look different. The simple, solid, masterly and legendary one:
-
-![The four locks](docs/looks.jpg)
+![The simple, solid, masterly and legendary lock](docs/looks.jpg)
 
 ## Install
 
-Close the game and unpack the package from the [latest release](https://github.com/Mimikkk/gothic-union-lockpick/releases/latest) into its folder. The file ends up at `System\Autorun\zLockpick.dll`. Delete it to uninstall. Saves do not change.
+Close the game and unpack the package from the [latest release](https://github.com/Mimikkk/gothic-union-lockpick/releases/latest) or [Nexus Mods](https://www.nexusmods.com/gothic2/mods/192) into its folder.
 
-| Game | Package | |
-|---|---|---|
-| Archolos | `-Gothic2-Archolos.zip` | Union is already part of the game |
-| Gothic II: Night of the Raven 2.6 | `-Gothic2-Archolos.zip` | needs [Union](https://worldofplayers.ru/threads/40376/) |
-| Gothic I 1.08k_mod | `-Gothic1.zip` | needs Union |
+| Game | Package |
+|---|---|
+| Archolos | `-Gothic2-Archolos.zip` |
+| Gothic II: Night of the Raven 2.6 with [Union](https://worldofplayers.ru/threads/40376/) | `-Gothic2-Archolos.zip` |
+| Gothic I 1.08k_mod with Union | `-Gothic1.zip` |
 
-Also on [Nexus Mods](https://www.nexusmods.com/gothic2/mods/192).
+To uninstall, delete `System\Autorun\zLockpick.dll`. Saves do not change.
 
 ## Settings
 
@@ -35,7 +33,7 @@ Also on [Nexus Mods](https://www.nexusmods.com/gothic2/mods/192).
 | Entry | Default | |
 |---|---|---|
 | `Difficulty` | `easy` | or `medium` |
-| `Look` | `gothic` | `brass` = the plain look of the first version |
+| `Look` | `gothic` | `brass` = the look of the first version |
 | `MouseSpeed` | `1.0` | |
 | `Enabled` | `1` | `0` = the original locks |
 
@@ -46,26 +44,20 @@ Also on [Nexus Mods](https://www.nexusmods.com/gothic2/mods/192).
 | Masterly | 12° | 7° |
 | Legendary (one chest in Archolos) | 3° | 2° |
 
-## What did not change
+## Good to know
 
-- Who may try, and which locks only open with a key.
-- Skill, thieves' equipment and the spell for locks still help. They used to make the combination shorter, now they make the right angle wider.
-- Dexterity protects the pick. If you could not break a pick before, you cannot now.
-- The gate of the quest MG103, which only a spell can open, keeps its original lock.
-
-A gamepad was not tested.
+- Skill, thieves' equipment and the spell for locks make the right angle wider. Dexterity protects the pick, as before.
+- Locks that need a key still need it. The gate of the quest MG103 keeps its original lock.
+- A gamepad was not tested.
 
 ## Development
 
-`tools\common.ps1` has the paths. Build: `. tools\common.ps1; Invoke-Build` for Archolos and Gothic II. For Gothic I run CMake with `-DENGINE=G1` and a folder of its own
-(`-B build-g1`), in a Visual Studio prompt for x86. The pictures of the locks are painted by `art/lock.py`.
+`. tools\common.ps1; Invoke-Build` for Archolos and Gothic II. For Gothic I run CMake with `-DENGINE=G1 -B build-g1` in a Visual Studio prompt for x86.
 
 | Test | |
 |---|---|
-| `build\rules_test.exe` | The rules without the game (`src/Rules.h`), and a simulated careful player |
-| `tools\test.ps1` | A test player in the real game breaks a pick and opens chests and doors. Needs [gothic-union-fastsave](https://github.com/Mimikkk/gothic-union-fastsave) next to this folder |
-| `tools\test.ps1 -Keys` | The same with the real mouse and keyboard, also leaving with S |
-| `tools\test.ps1 -Last` | The last pick breaks |
-| `tools\test.ps1 -Lock DAGOBERT_CHEST` | One lock by its name |
-
-`System\zLockpick.log` lists every lock that was tried.
+| `build\rules_test.exe` | the rules, without the game |
+| `tools\test.ps1` | a test player opens locks in the real game. Needs [gothic-union-fastsave](https://github.com/Mimikkk/gothic-union-fastsave) next to this folder |
+| `tools\test.ps1 -Keys` | with the real mouse and keyboard |
+| `tools\test.ps1 -Last` | the last pick breaks |
+| `tools\test.ps1 -Lock DAGOBERT_CHEST` | one lock by its name |
