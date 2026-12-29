@@ -13,10 +13,17 @@ set(GOTHIC_API_${ENGINE} ON CACHE BOOL "" FORCE)
 add_subdirectory(deps/union-api)
 add_subdirectory(deps/gothic-api)
 
-add_library(zLockpick SHARED src/Plugin.cpp src/Draw.cpp src/Skin.cpp src/Test.cpp art/lock_${ENGINE}.rc)
+add_library(zLockpick SHARED src/Plugin.cpp src/Draw.cpp src/Skin.cpp src/Lock3D.cpp src/Test.cpp art/lock_${ENGINE}.rc)
 target_link_libraries(zLockpick PRIVATE gothic_api union_api_lib)
 target_compile_options(zLockpick PRIVATE /bigobj /W3 /wd4005 /wd4996 /utf-8)
 target_compile_definitions(zLockpick PRIVATE _CRT_SECURE_NO_WARNINGS)
 
 # the rules of the game without the engine: runs outside the game
 add_executable(rules_test tests/rules_test.cpp)
+# all looks as pictures, without the game: preview art\km <folder>
+add_executable(preview EXCLUDE_FROM_ALL tools/preview.cpp src/Lock3D.cpp)
+target_compile_definitions(preview PRIVATE _CRT_SECURE_NO_WARNINGS)
+# paints the pictures of the locks with tumblers and plates: paint art <folder for a look at them>
+add_executable(paint EXCLUDE_FROM_ALL tools/paint.cpp)
+target_compile_options(paint PRIVATE /O2)
+target_compile_definitions(paint PRIVATE _CRT_SECURE_NO_WARNINGS)

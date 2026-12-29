@@ -17,8 +17,15 @@ static bool g_keys = false;
 static bool g_last = false;
 // only the lock with this name
 static std::string g_only;
+// opens half of a lock and rests there, to look at it
+static bool g_show = false;
+// plays a lock like a person, for a film: tools\film.ps1
+static bool g_film = false;
 // brings the player to a chest in an empty hut and leaves the lock to them
 static bool g_demo = false;
+// the keys of the standing plates
+static bool g_plates = false;
+static void LeftPlates(oCMobLockable* m);
 static bool On() {
   static const bool on = [] {
     char v[80] = {};
@@ -27,6 +34,9 @@ static bool On() {
     g_last = !strcmp(v, "last");
     if (!strncmp(v, "lock=", 5)) g_only = v + 5;
     g_demo = !strcmp(v, "demo");
+    g_show = !strcmp(v, "show");
+    g_film = !strcmp(v, "film");
+    g_plates = !strcmp(v, "plates");
     return found;
   }();
   return on;
@@ -57,6 +67,11 @@ static std::string g_world;
 // one lock for each load, so that every one starts with a player who does nothing else
 static int g_load = 0;
 static int g_frames = 0, g_picksBefore = 0;
+// a number from the environment, for tests that want something certain
+static int Wish(const char* name, int missing) {
+  char v[8] = {};
+  return On() && GetEnvironmentVariableA(name, v, sizeof(v)) > 0 ? atoi(v) : missing;
+}
 static enum { T_FIND, T_START, T_LOOK, T_BREAK, T_AIM, T_TURN, T_AFTER, T_END } g_do = T_FIND;
 static bool IsLocked(oCMobLockable* m) { return m->locked != 0; }
 static int Picks() { oCItem* i = oCNpc::player->IsInInv(kPick, 1); return i ? i->amount : 0; }
@@ -125,7 +140,8 @@ void Test_OnFrame() {
     }
     g_locks.clear();
     g_at = 0;
-    if (g_load - 1 < (int)few.size() || (!g_only.empty() && !few.empty())) g_locks.push_back(few[(g_load - 1) * 7 % few.size()]);
+    if (g_film) ogame->SetTime(ogame->GetWorldTimer()->GetDay(), 12, 0);
+    if (g_load - 1 < (int)few.size() || (!g_only.empty() && !few.empty())) g_locks.push_back(few[Wish("ZLOCKPICK_LOCK", (g_load - 1) * 7) % few.size()]);
     g_world = name ? name : "";
     Log("TEST %d objects with locks, %d locked with a combination, %u to try", found.GetNum(), locked, (unsigned)g_locks.size());
     p->SetTalentSkill(5, 1);
@@ -159,7 +175,6 @@ void Test_OnFrame() {
       }
       return;
     }
-    if (!g_demo) SetDifficulty(g_load % 2 == 0 ? MEDIUM : EASY);
     zVEC3 place;
     p->SetCollDet(FALSE);
     // oCMobInter::ScanIdealPositions
@@ -187,6 +202,7 @@ void Test_OnFrame() {
     m->StartInteraction(p);
     Next(T_LOOK);
   }
+  else if (g_plates && g_do == T_BREAK) LeftPlates(g_locks[g_at]);
   else if (g_leaving && ++g_leaving == 25) Key(kS, false);
   else if (g_leaving > 160) {
     // the player has left the lock: start again
@@ -208,18 +224,19 @@ void Test_OnFrame() {
     Log("TEST done");
     Next(T_END);
   }
-  else if (g_do == T_LOOK && g_frames > 600) { Log("TEST !!! the interaction with lock %d did not start", g_load); g_at++; Next(T_START); }
+  // with several rings or pins the lock says itself when it is open
+  else if ((g_do == T_AIM || g_do == T_TURN) && !g_keys && !IsLocked(g_locks[g_at])) Next(T_AFTER);
+  else if (g_do == T_AIM && g_frames > 2400 && !g_show && !g_film) { Log("TEST !!! BAD: lock %d is still closed", g_load); g_at++; Next(T_START); }
+  else if (g_do == T_LOOK && g_frames > 600 && !g_film) { Log("TEST !!! the interaction with lock %d did not start", g_load); g_at++; Next(T_START); }
   else if (g_do == T_AFTER && g_frames == 40 && g_keys) Key(kW, false);
   else if (g_do == T_AFTER && g_frames == 200) {
     oCMobLockable* m = g_locks[g_at];
     Log("TEST %s lock %d: locked %d, state %d, picks %d -> %d", !IsLocked(m) && Picks() == g_picksBefore - (g_keys ? 0 : 1) ? "ok" : "!!! BAD", g_load, IsLocked(m), m->state, g_picksBefore, Picks());
   }
   else if (g_do == T_AFTER && g_frames > 420) {
-#if defined(__G1)
-    // Gothic I cannot load a save while a chest is open
+    // A load while a chest is open can crash the engine: it goes on drawing the things in it
     if (g_locks[g_at]->_GetClassDef() == oCMobContainer::classDef) g_locks[g_at]->Close(p);
     g_locks[g_at]->StopInteraction(p);
-#endif
     g_at++;
     Next(T_START);
   }
@@ -239,7 +256,7 @@ static void PlayWithKeys(LockGame& g, int step, float realMove, bool realTurning
   if (step < 125 || g_leaving) return;
   if (g_do == T_BREAK) Next(T_AIM);
   if (g_do == T_AIM) {
-    const float off = g.target - g.pick;
+    const float off = g.Target() - g.pick;
     if (fabsf(off) < 2) { hold(0); Log("TEST keys: aimed, now W"); Next(T_TURN); }
     else if (g_load % 2) { if (step % 3 == 0) Mouse(off > 0 ? 8 : -8); }
     else hold(off > 0 ? kD : kA);
@@ -247,8 +264,179 @@ static void PlayWithKeys(LockGame& g, int step, float realMove, bool realTurning
   else if (g_do == T_TURN && g_frames > 10) { hold(kW); if (g.turn > 70) Next(T_AFTER); }
 }
 
-// the look of another lock with each load, so that a test sees all of them
-int Test_Level(int level) { return On() && !g_demo && g_only.empty() ? std::max(g_load - 1, 0) % 4 : level; }
+// ZLOCKPICK_MODE, ZLOCKPICK_DIFFICULTY and ZLOCKPICK_LEVEL: 0 to 3, ZLOCKPICK_LOCK: which of the nearest locks. Without them another lock and difficulty with each load, so that a test sees all
+int Test_Level(int level) { return Wish("ZLOCKPICK_LEVEL", On() && !g_demo && g_only.empty() ? std::max(g_load - 1, 0) % 4 : level); }
+Mode Test_Mode(Mode mode) { return (Mode)Wish("ZLOCKPICK_MODE", mode); }
+Difficulty Test_Difficulty(Difficulty d) { return (Difficulty)Wish("ZLOCKPICK_DIFFICULTY", On() && !g_demo && !g_show && !g_film ? std::max(g_load - 1, 0) % 3 : d); }
+
+// the next right thing for the lock as it is now
+static void PlayRight(LockGame& g, float& move, bool& turning) {
+  static bool pushed = false;
+  if (g.setup.mode == PLATES) {
+    pushed = !pushed;
+    if (!pushed) return;
+    int which, to;
+    g.BestPush(which, to);
+    if (g.at != which) turning = true; else move = (float)to;
+    return;
+  }
+  if (g.setup.mode != TUMBLERS) {
+    const float off = g.Target() - g.pick;
+    // a new ring wants a push of its own
+    static int done = 0;
+    if (done != g.done) { done = g.done; return; }
+    if (g.turn > 0 || fabsf(off) < 1) turning = true; else move = std::clamp(off, -1.5f, 1.5f);
+    return;
+  }
+  int pin = 0;
+  while (pin < g.setup.stages - 1 && g.pins[pin].state == LockGame::SET) pin++;
+  if (g.PinAt() != pin) { move = g.PinAt() < pin ? 3.0f : -3.0f; pushed = false; return; }
+  const auto state = g.pins[pin].state;
+  pushed = !pushed && (state == LockGame::DOWN || state == LockGame::TOP);
+  turning = pushed;
+}
+
+// ================================================================ the film
+static float FilmSeconds() {
+  static ULONGLONG before = 0;
+  const ULONGLONG now = GetTickCount64();
+  const float seconds = std::min(0.05f, (now - before) / 1000.0f);
+  before = now;
+  return seconds;
+}
+
+// listens, falls for a false click, pushes too long once so that the pick breaks, and then finds the place
+static void FilmAngle(LockGame& g, float seconds, float& move, bool& turning) {
+  struct Stop { float place, hold; };
+  static std::vector<Stop> plan;
+  static size_t at = 0;
+  static int done = -1, picks = 0;
+  static float wait = 0, held = 0, speed = 0;
+  static bool broken = false, back = false;
+  if (done != g.done || picks != Picks()) {
+    if (done >= 0 && picks != Picks()) broken = true;
+    done = g.done;
+    picks = Picks();
+    plan.clear();
+    const float target = g.Target(), beside = target + (target > g.pick ? -1 : 1) * (g.setup.zone + 5);
+    const bool breaks = !broken && (g.setup.mode == FEEL || g.done == 1);
+    if (g.setup.decoys && g.setup.zone < 90 && (breaks || !g.done)) plan.push_back({ g.decoys[g.done][0], breaks && g.setup.mode == RINGS ? 9.0f : 0.1f });
+    if (breaks && g.setup.mode == FEEL) plan.push_back({ beside, 9.0f });
+    plan.push_back({ target, 9.0f });
+    at = 0;
+    wait = 0.7f;
+    held = speed = 0;
+    back = false;
+  }
+  if (back) {
+    if (g.turn > 0) return;
+    back = false;
+    wait = 0.35f;
+    at++;
+  }
+  if (at >= plan.size()) at = plan.size() - 1;
+  if ((wait -= seconds) > 0) return;
+  const float off = plan[at].place - g.pick;
+  if (fabsf(off) > 0.4f && g.turn <= 0 && held == 0) {
+    // slowly enough to hear the clicks
+    const float want = std::clamp(off * 4, -36.0f, 36.0f);
+    speed += std::clamp(want - speed, -160 * seconds, 160 * seconds);
+    move = speed * seconds;
+    if (fabsf(move) > fabsf(off)) move = off;
+    if (fabsf(off - move) <= 0.4f) wait = 0.3f;
+    return;
+  }
+  speed = 0;
+  turning = true;
+  held += g.stuck ? seconds : 0.0001f;
+  if (held > plan[at].hold) { back = true; held = 0; turning = false; }
+}
+
+static void FilmPins(LockGame& g, float seconds, float& move, bool& turning) {
+  static int picks = 0, before = -1, falls = 0;
+  static bool broken = false, pushed = false;
+  static float wait = 0;
+  if (!picks) picks = Picks();
+  if (picks != Picks()) { picks = Picks(); broken = true; wait = 0.9f; }
+  int pin = 0;
+  while (pin < g.setup.stages - 1 && g.pins[pin].state == LockGame::SET) pin++;
+  if (before != pin) { before = pin; wait = std::max(wait, 0.35f); }
+  if (pushed) { pushed = false; return; }
+  if ((wait -= seconds) > 0) return;
+  const float to = -90 + (pin + 0.5f) * 180 / g.setup.stages, off = to - g.pick;
+  if (fabsf(off) > 1) { move = std::clamp(off, -90 * seconds, 90 * seconds); return; }
+  const auto state = g.pins[pin].state;
+  // the first pin only falls once, to see how it moves. The second one is pushed too early until the pick breaks
+  const bool early = !broken && g.done == 1, watch = !g.done && falls < 1;
+  if (state == LockGame::DOWN) { turning = pushed = true; if (watch) { falls++; wait = 1.1f; } }
+  else if (early && state == LockGame::RISING && g.PinHeight(pin) > 0.45f) { turning = pushed = true; wait = 0.6f; }
+  else if (!early && state == LockGame::TOP) turning = pushed = true;
+}
+
+// tries some plates, pushes one against its end until the pick breaks, and then finds the way
+static void FilmPlates(LockGame& g, float seconds, float& move, bool& turning) {
+  static int picks = 0, count = 0;
+  static bool broken = false, before = false;
+  static float wait = 0.8f;
+  if (!picks) picks = Picks();
+  if (picks != Picks()) { picks = Picks(); broken = true; wait = 1.2f; }
+  if (before) { before = false; return; }
+  if ((wait -= seconds) > 0) return;
+  before = true;
+  if (!broken && count >= 5) { move = 1; wait = 0.45f; return; }
+  int which, to;
+  g.BestPush(which, to);
+  if (g.at != which) { turning = true; wait = 0.20f; return; }
+  move = (float)to;
+  wait = 0.50f;
+  count++;
+}
+
+// Presses the keys of the standing plates: W, S, D, the action key for a while, and S again to leave
+static int g_press = 0, g_gone = 0;
+float Test_Key(int key, float real) {
+  if (!g_plates) return real;
+  const int t = g_press;
+  if (key == GAME_UP) return t > 60 && t < 66;
+  if (key == GAME_DOWN) return (t > 90 && t < 96) || t > 420;
+  if (key == GAME_RIGHT) return t > 120 && t < 126;
+  if (key == GAME_ACTION) return t > 160 && t < 330;
+  return 0;
+}
+static void PressPlates(LockGame& g) {
+  const int n = g.setup.stages;
+  static int old[kMostPlates];
+  auto say = [&](bool ok, const char* what) { Log("TEST %s %s", ok ? "ok" : "!!! BAD", what); };
+  g_press++;
+  if (g_press == 60) std::copy(g.plate, g.plate + kMostPlates, old);
+  if (g_press == 80) say(g.at == n - 2, "W chooses the plate behind");
+  if (g_press == 110) say(g.at == n - 1, "S chooses the plate in front");
+  if (g_press == 150) say(!std::equal(old, old + kMostPlates, g.plate) || g.wear > 0, "D pushes");
+  if (g_press == 400) say(std::equal(g.first, g.first + kMostPlates, g.plate), "holding the action key puts all plates back");
+}
+
+static void LeftPlates(oCMobLockable* m) {
+  if (g_press < 420 || Playing()) { g_gone = 0; return; }
+  if (++g_gone < 200) return;
+  Log("TEST %s S at the front leaves, locked %d", m->IsInteractingWith(oCNpc::player) ? "!!! BAD" : "ok", IsLocked(m));
+  Next(T_END);
+}
+
+// the letter to try now, 0 = none. After two right ones a wrong one
+char Test_Combination(oCMobLockable* mob, int moves) {
+  if (!On() || !g_film || g_at >= g_locks.size() || mob != g_locks[g_at]) return 0;
+  static float wait = 0;
+  static bool wrong = false;
+  if (g_do == T_LOOK) { Next(T_AIM); wait = 1.5f; }
+  if ((wait -= FilmSeconds()) > 0) return 0;
+  wait = 0.8f;
+  const char* letters = mob->pickLockStr.ToChar();
+  if (moves >= mob->pickLockStr.Length()) return 0;
+  const char right = (letters[moves] | 32) == 'l' ? 'l' : 'r';
+  Log("FILM move %d: %c", moves, right);
+  if (moves == 2 && !wrong) { wrong = true; return right == 'l' ? 'r' : 'l'; }
+  return right;
+}
 
 void Test_Play(oCMobLockable* mob, float& move, bool& turning) {
   if (!On() || g_demo || g_at >= g_locks.size() || mob != g_locks[g_at]) return;
@@ -258,20 +446,40 @@ void Test_Play(oCMobLockable* mob, float& move, bool& turning) {
   move = 0;
   turning = false;
   static int step = 0;
-  if (g_do == T_LOOK) { step = 0; Next(T_BREAK); }
+  if (g_do == T_LOOK) { step = 0; Next(g_show || g_film ? T_AIM : T_BREAK); }
   step++;
+  if (g_plates) { move = oldMove; PressPlates(g); return; }
   if (g_keys) { PlayWithKeys(g, step, oldMove, oldTurning, move, turning); return; }
+  if (step < 40) return;
+  if (g_film) {
+    if (g_do != T_AIM) return;
+    const float seconds = FilmSeconds();
+    if (g.setup.mode == PLATES) FilmPlates(g, seconds, move, turning); else if (g.setup.mode == TUMBLERS) FilmPins(g, seconds, move, turning); else FilmAngle(g, seconds, move, turning);
+    return;
+  }
+  if (g_show) {
+    static int rest = 0;
+    if (g.setup.mode == PLATES) { if (++rest % 12 < 2 && g.Left() > 4) PlayRight(g, move, turning); else turning = g.Left() <= 4 && rest % 150 == 0; return; }
+    if (g.done < g.setup.stages / 2) { PlayRight(g, move, turning); rest = 0; return; }
+    // a little beside the next place, then a push now and then
+    const float to = g.setup.mode == TUMBLERS ? -90 + (g.done + 0.5f) * 180 / g.setup.stages : g.Target() + (g.Target() > 0 ? -1 : 1) * (g.setup.zone + 7);
+    if (fabsf(g.pick - to) > 1 && g.turn <= 0) { move = std::clamp(to - g.pick, -1.0f, 1.0f); rest = 0; }
+    else if (g.setup.mode == TUMBLERS) turning = ++rest % 90 == 60;
+    else turning = ++rest > 30 && rest < 42;
+    return;
+  }
   if (g_do == T_BREAK) {
-    // to the wrong end, then push until the pick breaks
-    const float wrong = g.target > 0 ? -70.0f : 70.0f;
     if (Picks() < g_picksBefore) { Next(T_AIM); return; }
-    if (step < 40) return;
+    // always to the same side
+    if (g.setup.mode == PLATES) { move = step % 4 < 2 ? 1.0f : 0.0f; return; }
+    // the pin gets a second push much too early
+    if (g.setup.mode == TUMBLERS) { turning = step % 4 < 2; return; }
+    // to the wrong end, then push until the pick breaks
+    const float wrong = g.Target() > 0 ? -70.0f : 70.0f;
     if (fabsf(g.pick - wrong) > 1 && g.turn <= 0) move = g.pick < wrong ? 1.5f : -1.5f; else turning = true;
   }
-  else if (g_do == T_AIM) {
-    if (fabsf(g.pick - g.target) > 1) move = g.pick < g.target ? 1.5f : -1.5f; else Next(T_TURN);
-  }
-  else if (g_do == T_TURN || g_do == T_AFTER) { turning = true; if (g.turn > 80 && g_do == T_TURN) Next(T_AFTER); }
+  else if (g_do == T_AIM) PlayRight(g, move, turning);
+  else if (g_do == T_AFTER) turning = true;
 }
 
 } // namespace ENGINE

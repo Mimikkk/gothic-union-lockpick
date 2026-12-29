@@ -8,6 +8,7 @@
 #include <cmath>
 #include <string>
 #include "Draw.h"
+#include "Lock3D.h"
 #include "Lockpick.h"
 
 namespace ENGINE {
@@ -98,9 +99,9 @@ template <class F> void Shade(zCTexture* white, Place c, float r0, float r1, flo
   }
 }
 
-struct Lock { zCTexture* plate = nullptr, * plug = nullptr; bool tried = false; };
+struct Lock { zCTexture* plate = nullptr, * plug = nullptr, * open = nullptr, * stack = nullptr; bool tried = false; };
 Lock g_locks[4];
-zCTexture* g_pick = nullptr, * g_wrench = nullptr, * g_plain = nullptr;
+zCTexture* g_pick = nullptr, * g_wrench = nullptr, * g_plain = nullptr, * g_parts = nullptr;
 
 // what a picture covers, in units of the largest plug. The same numbers are in art\lock.py
 constexpr float kUnit = 165;
@@ -118,6 +119,7 @@ bool Ready(int level, bool archolos) {
     tried = true;
     g_pick = MakeTexture((game + "PICK").c_str());
     g_wrench = MakeTexture((game + "WRENCH").c_str());
+    g_parts = MakeTexture((game + "PARTS").c_str());
     zSTRING white("WHITE.TGA");
     g_plain = zCTexture::Load(white, 0);
   }
@@ -126,9 +128,12 @@ bool Ready(int level, bool archolos) {
     l.tried = true;
     l.plate = MakeTexture((game + names[level]).c_str());
     l.plug = MakeTexture((game + names[level] + "_PLUG").c_str());
-    if (l.plate && l.plug) Log("the look of the %s lock is ready%s", names[level], archolos ? ", Archolos" : "");
+    l.open = MakeTexture((game + names[level] + "_CASE").c_str());
+    // these are the same in all games
+    l.stack = MakeTexture((std::string(names[level]) + "_STACK").c_str());
+    if (l.plate && l.plug && l.open && l.stack) Log("the look of the %s lock is ready%s", names[level], archolos ? ", Archolos" : "");
   }
-  return l.plate && l.plug && g_pick && g_wrench && g_plain;
+  return l.plate && l.plug && l.open && l.stack && g_parts && g_pick && g_wrench && g_plain;
 }
 
 } // namespace
@@ -180,6 +185,48 @@ bool DrawLockGothic(const LockPicture& p) {
   Put(g_pick, { top.x + r * 0.04f, top.y + r * 0.07f }, r * kPick.w, r * kPick.h, 0.5f, py, angle, 0, 0, 0, 0.45f * s);
   Put(g_pick, top, r * kPick.w, r * kPick.h, 0.5f, py, angle, torch, torch * (1 - 0.55f * hot), torch * (1 - 0.75f * hot), s);
 
+  zrenderer->SetAlphaBlendFunc(oldBlend);
+  zrenderer->SetZBufferCompare(oldCompare);
+  zrenderer->SetZBufferWriteEnabled(oldWrite);
+  return true;
+}
+
+namespace {
+struct GameCanvas : lock3d::Canvas {
+  zCTexture* pictures[lock3d::kPictures];
+  bool adding = false;
+  void Polygon(lock3d::Picture picture, bool add, const lock3d::Vertex* p, int n) override {
+    if (add != adding) { adding = add; zrenderer->SetAlphaBlendFunc(add ? zRND_ALPHA_FUNC_ADD : zRND_ALPHA_FUNC_BLEND); }
+    auto part = [](float f) { return (unsigned char)(std::clamp(f, 0.0f, 1.0f) * 255); };
+    zTRndSimpleVertex v[8];
+    for (int i = 0; i < n; i++) {
+      v[i].pos[0] = p[i].x; v[i].pos[1] = p[i].y; v[i].z = 1;
+      v[i].uv[0] = p[i].u; v[i].uv[1] = p[i].v;
+      v[i].color.r = part(p[i].r); v[i].color.g = part(p[i].g); v[i].color.b = part(p[i].b); v[i].color.alpha = part(p[i].a);
+    }
+    zrenderer->DrawPolySimple(pictures[picture], v, n);
+  }
+};
+}
+
+bool DrawLock3D(lock3d::Lock& lock, const LockGame& game, int level, int side, float strength, bool archolos) {
+  if (!zrenderer || !Ready(level, archolos)) return false;
+  const zTRnd_AlphaBlendFunc oldBlend = zrenderer->GetAlphaBlendFunc();
+  const zTRnd_ZBufferCmp oldCompare = zrenderer->GetZBufferCompare();
+  const int oldWrite = zrenderer->GetZBufferWriteEnabled();
+  zrenderer->SetAlphaBlendFunc(zRND_ALPHA_FUNC_BLEND);
+  zrenderer->SetZBufferCompare(zRND_ZBUFFER_CMP_ALWAYS);
+  zrenderer->SetZBufferWriteEnabled(FALSE);
+  GameCanvas canvas;
+  canvas.pictures[lock3d::PLATE] = g_locks[level].plate;
+  canvas.pictures[lock3d::PLUG] = g_locks[level].plug;
+  canvas.pictures[lock3d::CASE] = g_locks[level].open;
+  canvas.pictures[lock3d::STACK] = g_locks[level].stack;
+  canvas.pictures[lock3d::PARTS] = g_parts;
+  canvas.pictures[lock3d::PICK] = g_pick;
+  canvas.pictures[lock3d::WRENCH] = g_wrench;
+  canvas.pictures[lock3d::PLAIN] = g_plain;
+  lock.Draw(canvas, game, level, side, strength, (float)zrenderer->vid_xdim, (float)zrenderer->vid_ydim);
   zrenderer->SetAlphaBlendFunc(oldBlend);
   zrenderer->SetZBufferCompare(oldCompare);
   zrenderer->SetZBufferWriteEnabled(oldWrite);

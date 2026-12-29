@@ -3,6 +3,8 @@
 #include "Engine.h"
 #include "Rules.h"
 
+namespace lock3d { class Lock; }
+
 namespace ENGINE {
   struct LockPicture {
     float pick, turn, wear;
@@ -22,4 +24,6 @@ namespace ENGINE {
 
   // Skin.cpp: the Gothic look, painted (art\lock.py). false = its pictures could not be loaded, the plain one has to do
   bool DrawLockGothic(const LockPicture& p);
+  // the same pictures as parts of a lock in three dimensions (Lock3D.cpp)
+  bool DrawLock3D(lock3d::Lock& lock, const LockGame& game, int level, int side, float strength, bool archolos);
 }
