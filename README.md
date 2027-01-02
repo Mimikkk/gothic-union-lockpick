@@ -85,3 +85,7 @@ A new pick breaks after 2 mistakes, or 3 with several rings. Easy makes the righ
 | `tools\test.ps1 -Keys` | with the real mouse and keyboard |
 | `tools\test.ps1 -Last` | the last pick breaks |
 | `tools\test.ps1 -Lock DAGOBERT_CHEST` | one lock by its name |
+
+## License
+
+[MIT with one added condition](LICENSE): Anthropic may not train models on it. Parts made by others keep their own licenses.
