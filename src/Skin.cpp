@@ -1,4 +1,4 @@
-// The Gothic look of the lock: four locks of forged iron, from simple to legendary, painted by art\lock.py. The pictures are inside the DLL, so nothing has
+// The Gothic look of the lock: four locks of forged iron, from simple to legendary, painted by cargo xtask texture. The pictures are inside the DLL, so nothing has
 // to be installed next to it. They become textures of the engine, and so they work with every renderer.
 #include <Windows.h>
 #include <Union/Hook.h>
@@ -122,7 +122,7 @@ struct Lock {
 Lock g_locks[4];
 zCTexture *g_pick = nullptr, *g_wrench = nullptr, *g_plain = nullptr, *g_parts = nullptr;
 
-// what a picture covers, in units of the largest plug. The same numbers are in art\lock.py
+// what a picture covers, in units of the largest plug. The same numbers are in cargo xtask texture
 constexpr float kUnit = 165;
 struct Size {
   float w, h;

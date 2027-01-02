@@ -5,7 +5,7 @@ META
   Namespace = zLockpick;
 };
 
-// Made by menu\menu.pl of zLockpick, so changes here get lost. https://github.com/Mimikkk/gothic-union-lockpick
+// Made by cargo xtask menu from menu\menu.toml, so changes here get lost. https://github.com/Mimikkk/gothic-union-lockpick
 
 const int LockpickRow_PY = 1250;
 const int LockpickRow_DY = 420;

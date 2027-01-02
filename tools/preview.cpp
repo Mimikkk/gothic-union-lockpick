@@ -9,7 +9,7 @@ struct Image {
   int w = 0, h = 0;
   std::vector<float> rgba;
 };
-// the first level of a file from art\lock.py: DXT3
+// the first level of a file from cargo xtask texture: DXT3
 static Image Load(const std::string& path) {
   Image m;
   FILE* f = fopen(path.c_str(), "rb");

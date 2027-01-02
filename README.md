@@ -74,17 +74,25 @@ A new pick breaks after 2 mistakes, or 3 with several rings. Easy makes the righ
 
 ## Development
 
-`. tools\common.ps1; Invoke-Build` for Archolos and Gothic II. For Gothic I run CMake with `-DENGINE=G1 -B build-g1` in a Visual Studio prompt for x86.
+Needs Visual Studio 2022 with *Desktop development with C++*, and [Rust](https://rustup.rs).
+
+```
+git clone --recurse-submodules https://github.com/Mimikkk/gothic-union-lockpick.git
+cd gothic-union-lockpick
+cargo xtask build
+cargo xtask install archolos     or g2, g1, or the folder of a game
+```
 
 | Test | |
 |---|---|
-| `build\rules_test.exe` | the rules, without the game, and how many picks simulated players lose |
+| `cargo xtask check` | the rules, without the game, and how many picks simulated players lose |
+| `cargo xtask play tests/play/locks.toml` | a test player opens locks in a copy of the game. `ZLOCKPICK_TEST` in that file can also be `keys` (real mouse and keyboard), `last` (the last pick breaks) or `lock=DAGOBERT_CHEST` |
 | `build\preview.exe art\km FOLDER` | pictures of all locks, without the game. Build it with `cmake --build build --target preview` |
 | `build\paint.exe art FOLDER` | paints the pictures of the locks with tumblers and plates again. Target `paint` |
-| `tools\test.ps1` | a test player opens locks in the real game. Needs [gothic-union-fastsave](https://github.com/Mimikkk/gothic-union-fastsave) next to this folder |
-| `tools\test.ps1 -Keys` | with the real mouse and keyboard |
-| `tools\test.ps1 -Last` | the last pick breaks |
-| `tools\test.ps1 -Lock DAGOBERT_CHEST` | one lock by its name |
+| `cargo xtask texture` | paints all other pictures again |
+| `cargo xtask menu` | makes the menu from `menu/menu.toml` |
+
+The same commands for all my plugins: [gothic-union-root](https://github.com/Mimikkk/gothic-union-root).
 
 ## License
 

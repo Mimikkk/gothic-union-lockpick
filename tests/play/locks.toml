@@ -1,0 +1,11 @@
+# A player for tests (src/Test.cpp) walks to locks, breaks a pick, opens them and looks what the game made of it. One lock for each load
+#   cargo xtask play addons/gothic-union-lockpick/tests/play/locks.toml --game g1,g2,archolos --renderer dxvk,gd3d11
+# ZLOCKPICK_TEST: 1, last (only the one pick of the save), lock=DAGOBERT_CHEST (only this one), plates, keys (the real mouse and keyboard: needs hands = true)
+plugins = ["lockpick"]
+seconds = 240
+
+[[job]]
+name = "locks"
+steps = ["load 2", "wait 1500", "load 2", "wait 1500", "load 2", "wait 1500", "load 2", "wait 1500", "quit"]
+env = { ZLOCKPICK_TEST = "1" }
+expect = ["zLockpick 1."]

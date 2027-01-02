@@ -24,7 +24,7 @@ struct LockPicture {
 // the plain look, made of polygons
 void DrawLock(const LockPicture& p);
 
-// Skin.cpp: the Gothic look, painted (art\lock.py). false = its pictures could not be loaded, the plain one has to do
+// Skin.cpp: the Gothic look, painted (cargo xtask texture). false = its pictures could not be loaded, the plain one has to do
 bool DrawLockGothic(const LockPicture& p);
 // the same pictures as parts of a lock in three dimensions (Lock3D.cpp)
 bool DrawLock3D(lock3d::Lock& lock, const LockGame& game, int level, int side, float strength, bool archolos);

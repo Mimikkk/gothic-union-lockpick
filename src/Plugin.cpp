@@ -73,7 +73,7 @@ void Log(const char* format, ...) {
   fclose(f);
 }
 
-// Gothic.ini, section [LOCKPICK], and the menu of Union (menu\menu.pl). Missing entries are added by the game. The menu may change them at any time
+// Gothic.ini, section [LOCKPICK], and the menu of Union (menu\menu.toml). Missing entries are added by the game. The menu may change them at any time
 static void ReadSettings() {
   if (!zoptions) return;
   const zSTRING section("LOCKPICK");

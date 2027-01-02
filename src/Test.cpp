@@ -1,4 +1,4 @@
-// A player for tests inside the real game, switched on by the environment variable ZLOCKPICK_TEST (tools\test.ps1).
+// A player for tests inside the real game, switched on by the environment variable ZLOCKPICK_TEST (tests/play/locks.toml).
 // It walks to locked chests and doors, breaks a pick, opens the lock and checks what the game made of it.
 #include <Windows.h>
 #include <Union/Hook.h>
@@ -19,7 +19,7 @@ static bool g_last = false;
 static std::string g_only;
 // opens half of a lock and rests there, to look at it
 static bool g_show = false;
-// plays a lock like a person, for a film: tools\film.ps1
+// plays a lock like a person, for a film
 static bool g_film = false;
 // brings the player to a chest in an empty hut and leaves the lock to them
 static bool g_demo = false;

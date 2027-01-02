@@ -34,7 +34,7 @@ constexpr float kEye = 8.0f;
 const V3 kTorch = { -2.9f, -3.3f, 3.6f };
 constexpr Color kFire = { 1.0f, 0.88f, 0.70f };
 
-// what a picture covers, in units. The same numbers are in art\lock.py
+// what a picture covers, in units. The same numbers are in cargo xtask texture
 constexpr float kPlateSize = 512 * 2.25f / 165, kPlugSize = 256 * 2.25f / 165;
 constexpr float kPickWide = 64 * 2.25f / 165, kPickHigh = 256 * 2.25f / 165, kPickAt = -1.40f;
 constexpr float kWrenchWide = 256 * 2.25f / 165, kWrenchHigh = 128 * 2.25f / 165, kWrenchX = 1.0f, kWrenchY = 0.55f;

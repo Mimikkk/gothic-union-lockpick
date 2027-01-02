@@ -1,4 +1,4 @@
-// Paints the plates with a square window and the parts of the locks with tumblers and sliding plates. The same way as art\lock.py paints the others:
+// Paints the plates with a square window and the parts of the locks with tumblers and sliding plates. The same way as cargo xtask texture paints the others:
 // everything is a map of heights with a material for each pixel, lit by a torch from the top left.
 //   paint art     -> art\<game>\<level>_case.dxt, art\<game>\parts.dxt and art\all\<level>_stack.dxt, and .bmp files to look at in the folder of the second argument
 #include <algorithm>

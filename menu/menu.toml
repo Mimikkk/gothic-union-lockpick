@@ -1,0 +1,76 @@
+# The menu "Union & Plugins" > "Mimikkk plugins" > "Lockpick". The .d files next to this one are made from it:  cargo xtask menu lockpick
+# They belong next to the DLL, in System\Autorun. Union reads them at every start.
+#
+# key: of Gothic.ini, section [LOCKPICK]. line: what stands at the bottom, at most 52 letters. choices: 0 | 1 | 2 ...
+
+[menu]
+layout = "page"
+dll = "zLockpick"
+section = "LOCKPICK"
+name = "Lockpick"
+line = { en = "Picking locks: way, difficulty, look", pl = "Otwieranie zamków: sposób, trudność, wygląd" }
+
+[[page]]
+name = "Lockpick"
+
+[[page.option]]
+key = "Mode"
+name = { en = "Way to pick a lock", pl = "Sposób otwierania" }
+line = { en = "What you do with the pick. See below.", pl = "Co robisz wytrychem. Opisy są niżej." }
+choices = { en = "Feel|Rings|Tumblers|Plates|Combination", pl = "Wyczucie|Pierścienie|Zapadki|Płytki|Kombinacja" }
+
+[[page.option]]
+key = "Level"
+name = { en = "Difficulty", pl = "Trudność" }
+line = { en = "How hard locks are, and what a pick bears.", pl = "Jak trudny jest zamek i ile znosi wytrych." }
+choices = { en = "Easy|Medium|Hard", pl = "Łatwa|Średnia|Trudna" }
+
+[[page.option]]
+key = "Mouse"
+name = { en = "Speed of the mouse", pl = "Szybkość myszy" }
+line = { en = "How fast the mouse moves the pick.", pl = "Jak szybko mysz porusza wytrychem." }
+choices = { en = "50%|75%|100%|150%|200%", pl = "50%|75%|100%|150%|200%" }
+
+[[page.option]]
+key = "Flat"
+name = { en = "Look of Feel", pl = "Wygląd Wyczucia" }
+line = { en = "In depth, or the flat pictures of before.", pl = "Przestrzenny albo płaski, jak dawniej." }
+choices = { en = "3D|Flat", pl = "3D|Płaski" }
+
+# Below the options, at most 52 letters each. An empty one leaves a gap
+
+[[about]]
+en = "Feel: find the one right angle and turn the lock."
+pl = "Wyczucie: znajdź jeden właściwy kąt i obróć zamek."
+
+[[about]]
+en = "Rings: set the rings in turn, from the outside in."
+pl = "Pierścienie: ustaw je po kolei, od zewnątrz."
+
+[[about]]
+en = "Tumblers: kick one up and hold it at the top."
+pl = "Zapadki: podbij każdą i zablokuj ją u góry."
+
+[[about]]
+en = "Plates: slide them until every pin stands up."
+pl = "Płytki: przesuwaj je, aż wyskoczą wszystkie bolce."
+
+[[about]]
+en = "Combination: left and right, as in Gothic itself."
+pl = "Kombinacja: lewo i prawo, jak w samym Gothicu."
+
+[[about]]
+en = ""
+pl = ""
+
+[[about]]
+en = "Easy: wide places, a pick bears more mistakes."
+pl = "Łatwa: szerokie miejsca, wytrych znosi więcej."
+
+[[about]]
+en = "Medium: false clicks are quieter than the right one."
+pl = "Średnia: fałszywe kliknięcia są cichsze."
+
+[[about]]
+en = "Hard: narrow places, more false clicks and links."
+pl = "Trudna: ciasno, więcej fałszywych klików i powiązań."
