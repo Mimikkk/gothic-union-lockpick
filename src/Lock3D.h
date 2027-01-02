@@ -8,7 +8,9 @@ namespace lock3d {
 
 enum Picture { PLATE, PLUG, PICK, WRENCH, PLAIN, CASE, PARTS, STACK, kPictures };
 
-struct Vertex { float x, y, u, v, r, g, b, a; };
+struct Vertex {
+  float x, y, u, v, r, g, b, a;
+};
 
 struct Canvas {
   virtual ~Canvas() = default;
@@ -25,7 +27,9 @@ public:
   void Draw(Canvas& canvas, const LockGame& g, int level, int side, float strength, float width, float height);
 
 private:
-  struct Spark { float x, y, z, vx, vy, vz, life; };
+  struct Spark {
+    float x, y, z, vx, vy, vz, life;
+  };
   float time = 0, yaw = 0, pitch = 0, bend = 0, enter = 1, kick = 0, flash = 0, open = 0, pickSeen = 0, hookX = 0, aim = 0;
   float sink[kMostStages] = {}, lift[kMostStages] = {}, angle[kMostStages] = {}, set[kMostStages] = {};
   float slide[kMostPlates] = {}, pop[kMostPlates] = {};

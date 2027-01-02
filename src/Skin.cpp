@@ -26,7 +26,10 @@ zCTexture* MakeTexture(const char* name) {
   const HRSRC found = FindResourceA(module, name, MAKEINTRESOURCEA(10));
   const HGLOBAL loaded = found ? LoadResource(module, found) : nullptr;
   const unsigned* head = loaded ? (const unsigned*)LockResource(loaded) : nullptr;
-  if (!head) { Log("!!! the picture %s is missing", name); return nullptr; }
+  if (!head) {
+    Log("!!! the picture %s is missing", name);
+    return nullptr;
+  }
 
   // The same way as the engine makes its textures: a picture in memory first, then everything at once
   zCTextureConvert* memory = zrenderer->CreateTextureConvert();
@@ -55,12 +58,17 @@ zCTexture* MakeTexture(const char* name) {
   texture->cacheState = zRES_CACHED_IN;
   fine = fine && zCTextureExchange::CopyContents(memory, texture);
   delete memory;
-  if (!fine) { Log("!!! the renderer does not take the picture %s", name); return nullptr; }
+  if (!fine) {
+    Log("!!! the renderer does not take the picture %s", name);
+    return nullptr;
+  }
   texture->hasAlpha = TRUE;
   return texture;
 }
 
-struct Place { float x, y; };
+struct Place {
+  float x, y;
+};
 Place Turned(Place c, float r, float angle) { return { c.x + sinf(angle) * r, c.y - cosf(angle) * r }; }
 
 // A picture of the size w x h with its pivot (0 to 1) in the place c, turned clockwise
@@ -76,7 +84,10 @@ void Put(zCTexture* texture, Place c, float w, float h, float px, float py, floa
     v[i].z = 1;
     v[i].uv[0] = corner[i][0];
     v[i].uv[1] = corner[i][1];
-    v[i].color.r = part(r); v[i].color.g = part(g); v[i].color.b = part(b); v[i].color.alpha = part(a);
+    v[i].color.r = part(r);
+    v[i].color.g = part(g);
+    v[i].color.b = part(b);
+    v[i].color.alpha = part(a);
   }
   zrenderer->DrawPolySimple(texture, v, 4);
 }
@@ -90,22 +101,32 @@ template <class F> void Shade(zCTexture* white, Place c, float r0, float r1, flo
     const float s[4] = { sa * edge0, sa * edge1, sb * edge1, sb * edge0 };
     zTRndSimpleVertex v[4];
     for (int k = 0; k < 4; k++) {
-      v[k].pos[0] = p[k].x; v[k].pos[1] = p[k].y; v[k].z = 1; v[k].uv[0] = v[k].uv[1] = 0.5f;
+      v[k].pos[0] = p[k].x;
+      v[k].pos[1] = p[k].y;
+      v[k].z = 1;
+      v[k].uv[0] = v[k].uv[1] = 0.5f;
       const bool light = sa + sb > 0;
-      v[k].color.r = light ? 255 : 0; v[k].color.g = light ? 214 : 0; v[k].color.b = light ? 150 : 0;
+      v[k].color.r = light ? 255 : 0;
+      v[k].color.g = light ? 214 : 0;
+      v[k].color.b = light ? 150 : 0;
       v[k].color.alpha = (unsigned char)(std::clamp(fabsf(s[k]) * all, 0.0f, 1.0f) * 255);
     }
     zrenderer->DrawPolySimple(white, v, 4);
   }
 }
 
-struct Lock { zCTexture* plate = nullptr, * plug = nullptr, * open = nullptr, * stack = nullptr; bool tried = false; };
+struct Lock {
+  zCTexture *plate = nullptr, *plug = nullptr, *open = nullptr, *stack = nullptr;
+  bool tried = false;
+};
 Lock g_locks[4];
-zCTexture* g_pick = nullptr, * g_wrench = nullptr, * g_plain = nullptr, * g_parts = nullptr;
+zCTexture *g_pick = nullptr, *g_wrench = nullptr, *g_plain = nullptr, *g_parts = nullptr;
 
 // what a picture covers, in units of the largest plug. The same numbers are in art\lock.py
 constexpr float kUnit = 165;
-struct Size { float w, h; };
+struct Size {
+  float w, h;
+};
 constexpr Size Covers(float w, float h) { return { w * 2.25f / kUnit, h * 2.25f / kUnit }; }
 constexpr Size kPlate = Covers(512, 512), kPlug = Covers(256, 256), kPick = Covers(64, 256), kWrench = Covers(256, 128);
 // the middle of the pictures of the tools, and the size of the plug in each lock
@@ -136,7 +157,7 @@ bool Ready(int level, bool archolos) {
   return l.plate && l.plug && l.open && l.stack && g_parts && g_pick && g_wrench && g_plain;
 }
 
-} // namespace
+}  // namespace
 
 bool DrawLockGothic(const LockPicture& p) {
   if (!zrenderer || !Ready(p.level, p.archolos)) return false;
@@ -167,8 +188,20 @@ bool DrawLockGothic(const LockPicture& p) {
 
   Put(lock.plug, c, r * kPlug.w, r * kPlug.h, 0.5f, 0.5f, turn, torch, torch, torch, s);
   // the light on the plug stays where the torch is, only the metal turns below it
-  Shade(g_plain, c, plug * 0.30f, plug * 0.98f, s, [](float a) { const float k = cosf(a + kHalfTurn / 4); return k > 0 ? 0.10f * k * k * k : 0.0f; }, 0.0f, 1.0f);
-  Shade(g_plain, c, plug * 0.20f, plug * 0.98f, s, [](float a) { const float k = cosf(a + kHalfTurn / 4); return k < 0 ? 0.35f * k : 0.0f; }, 0.1f, 1.0f);
+  Shade(
+      g_plain, c, plug * 0.30f, plug * 0.98f, s,
+      [](float a) {
+        const float k = cosf(a + kHalfTurn / 4);
+        return k > 0 ? 0.10f * k * k * k : 0.0f;
+      },
+      0.0f, 1.0f);
+  Shade(
+      g_plain, c, plug * 0.20f, plug * 0.98f, s,
+      [](float a) {
+        const float k = cosf(a + kHalfTurn / 4);
+        return k < 0 ? 0.35f * k : 0.0f;
+      },
+      0.1f, 1.0f);
   // the plate throws its shadow into the hole
   Shade(g_plain, c, plug * 0.90f, plug * 1.0f, s, [](float a) { return -0.75f * (0.35f + 0.65f * std::max(0.0f, cosf(a + kHalfTurn / 4))); }, 0.0f, 1.0f);
 
@@ -196,13 +229,22 @@ struct GameCanvas : lock3d::Canvas {
   zCTexture* pictures[lock3d::kPictures];
   bool adding = false;
   void Polygon(lock3d::Picture picture, bool add, const lock3d::Vertex* p, int n) override {
-    if (add != adding) { adding = add; zrenderer->SetAlphaBlendFunc(add ? zRND_ALPHA_FUNC_ADD : zRND_ALPHA_FUNC_BLEND); }
+    if (add != adding) {
+      adding = add;
+      zrenderer->SetAlphaBlendFunc(add ? zRND_ALPHA_FUNC_ADD : zRND_ALPHA_FUNC_BLEND);
+    }
     auto part = [](float f) { return (unsigned char)(std::clamp(f, 0.0f, 1.0f) * 255); };
     zTRndSimpleVertex v[8];
     for (int i = 0; i < n; i++) {
-      v[i].pos[0] = p[i].x; v[i].pos[1] = p[i].y; v[i].z = 1;
-      v[i].uv[0] = p[i].u; v[i].uv[1] = p[i].v;
-      v[i].color.r = part(p[i].r); v[i].color.g = part(p[i].g); v[i].color.b = part(p[i].b); v[i].color.alpha = part(p[i].a);
+      v[i].pos[0] = p[i].x;
+      v[i].pos[1] = p[i].y;
+      v[i].z = 1;
+      v[i].uv[0] = p[i].u;
+      v[i].uv[1] = p[i].v;
+      v[i].color.r = part(p[i].r);
+      v[i].color.g = part(p[i].g);
+      v[i].color.b = part(p[i].b);
+      v[i].color.alpha = part(p[i].a);
     }
     zrenderer->DrawPolySimple(pictures[picture], v, n);
   }
@@ -233,4 +275,4 @@ bool DrawLock3D(lock3d::Lock& lock, const LockGame& game, int level, int side, f
   return true;
 }
 
-} // namespace ENGINE
+}  // namespace ENGINE

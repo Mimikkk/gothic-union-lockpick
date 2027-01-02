@@ -9,8 +9,12 @@ namespace ENGINE {
 
 namespace {
 
-struct Point { float x, y; };
-struct Color { float r, g, b, a; };
+struct Point {
+  float x, y;
+};
+struct Color {
+  float r, g, b, a;
+};
 
 constexpr float kPi = 3.14159265f;
 float g_strength = 1;
@@ -18,16 +22,23 @@ zCTexture* g_white = nullptr;
 
 Color Mix(const Color& a, const Color& b, float t) { return { a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t }; }
 Color Light(const Color& c, float f) { return { c.r * f, c.g * f, c.b * f, c.a }; }
-Color Clear(Color c) { c.a = 0; return c; }
+Color Clear(Color c) {
+  c.a = 0;
+  return c;
+}
 
 void Polygon(const Point* p, const Color* c, int n) {
   zTRndSimpleVertex v[4];
   for (int i = 0; i < n; i++) {
     auto part = [](float f) { return (unsigned char)(f <= 0 ? 0 : f >= 1 ? 255 : f * 255); };
-    v[i].pos[0] = p[i].x; v[i].pos[1] = p[i].y;
+    v[i].pos[0] = p[i].x;
+    v[i].pos[1] = p[i].y;
     v[i].z = 1;
     v[i].uv[0] = v[i].uv[1] = 0.5f;
-    v[i].color.r = part(c[i].r); v[i].color.g = part(c[i].g); v[i].color.b = part(c[i].b); v[i].color.alpha = part(c[i].a * g_strength);
+    v[i].color.r = part(c[i].r);
+    v[i].color.g = part(c[i].g);
+    v[i].color.b = part(c[i].b);
+    v[i].color.alpha = part(c[i].a * g_strength);
   }
   zrenderer->DrawPolySimple(g_white, v, n);
 }
@@ -65,11 +76,14 @@ void Rod(Point a, Point b, float wa, float wb, const Color& color) {
   Quad(side(a, wa), side(b, wb), side(b, wb + 1.5f), side(a, wa + 1.5f), mid, mid, Clear(dark), Clear(dark));
 }
 
-} // namespace
+}  // namespace
 
 void DrawLock(const LockPicture& p) {
   if (!zrenderer || p.strength <= 0) return;
-  if (!g_white) { zSTRING name("WHITE.TGA"); g_white = zCTexture::Load(name, 0); }
+  if (!g_white) {
+    zSTRING name("WHITE.TGA");
+    g_white = zCTexture::Load(name, 0);
+  }
   if (!g_white) return;
   g_strength = p.strength;
 
@@ -100,7 +114,10 @@ void DrawLock(const LockPicture& p) {
   }
   // the gap around the cylinder, and the cylinder with its turned grooves
   Ring(c, r, r * 1.06f, [](float) { return Color{ 0, 0, 0, 1 }; }, [&](float a) { return Light(iron, 0.3f + 0.6f * (1 - lit(a))); });
-  auto sheen = [&](float a) { const float s = cosf(2 * (a + kPi / 4)); return 0.72f + 0.42f * s * s * s; };
+  auto sheen = [&](float a) {
+    const float s = cosf(2 * (a + kPi / 4));
+    return 0.72f + 0.42f * s * s * s;
+  };
   Disc(c, r, [&](float a) { return Light(brass, 0.55f + 0.3f * sheen(a)); }, [&](float a) { return Light(brass, sheen(a)); });
   for (float g : { 0.93f, 0.72f, 0.52f }) {
     Ring(c, r * g, r * (g + 0.012f), [&](float a) { return Light(brass, 0.45f * sheen(a)); }, [&](float a) { return Light(brass, 1.25f * sheen(a)); });
@@ -115,7 +132,8 @@ void DrawLock(const LockPicture& p) {
     Disc(top, r * 0.17f + more, [&](float) { return k; }, [&](float) { return k; });
     const float sx = cosf(turn), sy = sinf(turn), a = r * 0.075f + more, b = r * 0.13f + more;
     const Point low = At(c, -r * 0.42f - more, turn);
-    Quad({ top.x - sx * a, top.y - sy * a }, { top.x + sx * a, top.y + sy * a }, { low.x + sx * b, low.y + sy * b }, { low.x - sx * b, low.y - sy * b }, k, k, k, k);
+    Quad({ top.x - sx * a, top.y - sy * a }, { top.x + sx * a, top.y + sy * a }, { low.x + sx * b, low.y + sy * b }, { low.x - sx * b, low.y - sy * b }, k, k,
+         k, k);
   };
   slot(r * 0.03f, rim);
   slot(0, hole);
@@ -145,4 +163,4 @@ void DrawLock(const LockPicture& p) {
   zrenderer->SetZBufferWriteEnabled(oldWrite);
 }
 
-} // namespace ENGINE
+}  // namespace ENGINE

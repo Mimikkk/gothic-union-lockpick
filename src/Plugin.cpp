@@ -88,8 +88,10 @@ static void ReadSettings() {
   g_gothicLook = !(look.ToChar() && !_stricmp(look.ToChar(), "brass"));
   static int before = -1;
   const int now = g_mode * 100 + g_difficulty * 10 + g_flat;
-  static const char* const modes[] = { "feel", "rings", "tumblers", "plates", "original" }, * const levels[] = { "easy", "medium", "hard" };
-  if (now != before) Log("zLockpick " ZLP_VERSION ": %s, %s%s%s, mouse speed %.2f", modes[g_mode], levels[g_difficulty], g_flat ? ", flat" : "", g_gothicLook ? "" : ", brass", g_mouseSpeed);
+  static const char *const modes[] = { "feel", "rings", "tumblers", "plates", "original" }, *const levels[] = { "easy", "medium", "hard" };
+  if (now != before)
+    Log("zLockpick " ZLP_VERSION ": %s, %s%s%s, mouse speed %.2f", modes[g_mode], levels[g_difficulty], g_flat ? ", flat" : "", g_gothicLook ? "" : ", brass",
+        g_mouseSpeed);
   before = now;
 }
 
@@ -183,7 +185,8 @@ static int PicksLeft(oCNpc* npc) {
 static void Sound(const char* name, float volume = 1) {
   zCSoundFX* s = zsound ? zsound->LoadSoundFX(zSTRING(name)) : nullptr;
   if (!s) return;
-  if (volume >= 1) zsound->PlaySound(s, 0); else zsound->PlaySound(s, 0, zSND_FREQ_DEFAULT, volume, zSND_PAN_DEFAULT);
+  if (volume >= 1) zsound->PlaySound(s, 0);
+  else zsound->PlaySound(s, 0, zSND_FREQ_DEFAULT, volume, zSND_PAN_DEFAULT);
   s->Release();
 }
 
@@ -218,7 +221,10 @@ bool Playing() { return g_mob && GetTickCount64() - g_lastStep < 150; }
 // the bolt above the plates needs a moment to fall
 static unsigned Fade() { return g_game.setup.mode == PLATES ? 1100 : 450; }
 static bool Fading() { return GetTickCount64() - g_ended < Fade(); }
-static void End() { g_mob = nullptr; g_ended = GetTickCount64(); }
+static void End() {
+  g_mob = nullptr;
+  g_ended = GetTickCount64();
+}
 
 // The original game does the opening. It wants a key that has just been pressed, and the right letter
 static int __fastcall AlwaysToggled(void*, void*, unsigned short) { return TRUE; }
@@ -244,7 +250,10 @@ static void Open(oCMobLockable* mob, oCNpc* npc) {
     SetMoves(mob, at);
     PressKey(mob, npc, (mob->pickLockStr.ToChar()[at] | 32) == 'l');
   }
-  if (Locked(mob)) { SetMoves(mob, 0); Log("!!! the lock did not open"); }
+  if (Locked(mob)) {
+    SetMoves(mob, 0);
+    Log("!!! the lock did not open");
+  }
 }
 
 // The same steps as in oCMobLockable::Interact (0x00724013 - 0x007241FC)
@@ -252,9 +261,7 @@ static void Break(oCMobLockable* mob, oCNpc* npc) {
   parser->SetInstance(zSTRING("SELF"), mob);
   const int function = parser->GetIndex(zSTRING("G_PICKLOCK"));
   if (function >= 0) parser->CallFunc(function, 0, 1);
-  if (oCItem* item = npc->RemoveFromInv(zSTRING(kPick), 1)) {
-    ogame->GetWorld()->RemoveVob(item);
-  }
+  if (oCItem* item = npc->RemoveFromInv(zSTRING(kPick), 1)) { ogame->GetWorld()->RemoveVob(item); }
   SetMoves(mob, 0);
   if (!PicksLeft(npc)) mob->StopInteraction(npc);
 }
@@ -295,20 +302,34 @@ void __fastcall Interact_h(oCMobLockable* mob, void* edx, oCNpc* npc, int action
   g_moves = mob->pickLockStr.Length();
   g_level = Test_Level(LockLevel(g_moves));
   LockSetup setup = MakeSetup(g_mode, g_difficulty, g_level, thief);
-  if (OpensAll(npc)) { setup.mode = FEEL; setup.stages = 1; setup.zone = 180; setup.decoys = 0; }
+  if (OpensAll(npc)) {
+    setup.mode = FEEL;
+    setup.stages = 1;
+    setup.zone = 180;
+    setup.decoys = 0;
+  }
   const bool again = Playing();
   const LockSetup& now1 = g_game.setup;
-  if (g_mob != mob || now1.mode != setup.mode || now1.stages != setup.stages || now1.zone != setup.zone || now1.decoys != setup.decoys || now1.links != setup.links || now1.away != setup.away) {
+  if (g_mob != mob || now1.mode != setup.mode || now1.stages != setup.stages || now1.zone != setup.zone || now1.decoys != setup.decoys ||
+      now1.links != setup.links || now1.away != setup.away) {
     // A lock stays as it is until another one is tried, or a spell, equipment or the settings change it
     g_mob = mob;
     // rand() alone gives the same places after each start of the game
     g_game.NewLock(setup, mob->pickLockStr.ToChar(), setup.mode == PLATES ? NumberOf(mob) : (unsigned)(now.QuadPart * 2654435761u + rand()));
     g_lock.Reset(g_game);
-    static const char* const modes[] = { "feel", "rings", "tumblers", "plates" }, * const levels[] = { "easy", "medium", "hard" };
-    Log("lock '%s' (%s, %s): %d moves, level %d, %d to do, zone %.1f degrees, first at %.0f, a pick bears %.1f mistakes (skill %d, dexterity %.2f, help %d)", mob->GetObjectName().ToChar() ? mob->GetObjectName().ToChar() : "",
-        modes[setup.mode], levels[g_difficulty], g_moves, g_level, setup.stages, setup.zone * 2, g_game.Target(), setup.mistakes, thief.tier, thief.dexterity, thief.help);
+    static const char *const modes[] = { "feel", "rings", "tumblers", "plates" }, *const levels[] = { "easy", "medium", "hard" };
+    Log("lock '%s' (%s, %s): %d moves, level %d, %d to do, zone %.1f degrees, first at %.0f, a pick bears %.1f mistakes (skill %d, dexterity %.2f, help %d)",
+        mob->GetObjectName().ToChar() ? mob->GetObjectName().ToChar() : "", modes[setup.mode], levels[g_difficulty], g_moves, g_level, setup.stages,
+        setup.zone * 2, g_game.Target(), setup.mistakes, thief.tier, thief.dexterity, thief.help);
   }
-  if (!again) { g_ready = false; g_strength = 0; g_game.turn = 0; g_game.stuck = false; g_events.clear(); g_ended = 0; }
+  if (!again) {
+    g_ready = false;
+    g_strength = 0;
+    g_game.turn = 0;
+    g_game.stuck = false;
+    g_events.clear();
+    g_ended = 0;
+  }
   // a potion may have made the thief more skilful in the meantime
   g_game.setup = setup;
   g_side = thief.tier == 2 && setup.mode == RINGS ? g_game.side[std::min(g_game.done, setup.stages - 1)] : 0;
@@ -322,7 +343,8 @@ void __fastcall Interact_h(oCMobLockable* mob, void* edx, oCNpc* npc, int action
   float mx = 0, my = 0, mz = 0;
   zinput->GetMousePos(mx, my, mz);
   // in Archolos A and D are steps to the side, Q and E turn: both work here
-  const float keys = std::max(zinput->GetState(GAME_RIGHT), zinput->GetState(GAME_STRAFERIGHT)) - std::max(zinput->GetState(GAME_LEFT), zinput->GetState(GAME_STRAFELEFT));
+  const float keys =
+      std::max(zinput->GetState(GAME_RIGHT), zinput->GetState(GAME_STRAFERIGHT)) - std::max(zinput->GetState(GAME_LEFT), zinput->GetState(GAME_STRAFELEFT));
   float move = mx * 0.35f * g_mouseSpeed + keys * (g_mode == TUMBLERS ? 150 : 40) * seconds;
   // Plates: W and S choose, A and D push. The mouse only chooses, so that no plate moves by accident. Holding the action key puts them all back
   static float way = 0, held = 0;
@@ -330,15 +352,27 @@ void __fastcall Interact_h(oCMobLockable* mob, void* edx, oCNpc* npc, int action
   int choose = 0;
   if (setup.mode == PLATES) {
     const bool back = Test_Key(GAME_UP, up ? 1.0f : zinput->GetState(GAME_UP)) > 0.3f, front = Test_Key(GAME_DOWN, zinput->GetState(GAME_DOWN)) > 0.3f;
-    if (!again) { way = held = 0; before1 = before2 = true; }
-    if (front && !before2 && g_game.at == setup.stages - 1) { before2 = true; return Hook_Interact(mob, edx, npc, 0, 0, At(0, 1), 0, 0); }
+    if (!again) {
+      way = held = 0;
+      before1 = before2 = true;
+    }
+    if (front && !before2 && g_game.at == setup.stages - 1) {
+      before2 = true;
+      return Hook_Interact(mob, edx, npc, 0, 0, At(0, 1), 0, 0);
+    }
     choose = (front && !before2) - (back && !before1);
     before1 = back;
     before2 = front;
     way += my * g_mouseSpeed / 55;
-    if (!choose && fabsf(way) >= 1) { choose = way > 0 ? 1 : -1; way = 0; }
+    if (!choose && fabsf(way) >= 1) {
+      choose = way > 0 ? 1 : -1;
+      way = 0;
+    }
     held = g_ready && Test_Key(GAME_ACTION, zinput->GetState(GAME_ACTION)) > 0.3f ? held + seconds : 0;
-    if (held > 0.7f && held - seconds <= 0.7f) { g_game.Restart(); Sound("PICKLOCK_SUCCESS", 0.25f); }
+    if (held > 0.7f && held - seconds <= 0.7f) {
+      g_game.Restart();
+      Sound("PICKLOCK_SUCCESS", 0.25f);
+    }
     move = Test_Key(GAME_RIGHT, keys);
   }
   bool turning = pushed && g_ready && setup.mode != PLATES;
@@ -350,7 +384,10 @@ void __fastcall Interact_h(oCMobLockable* mob, void* edx, oCNpc* npc, int action
     case LockGame::HINT: Sound("PICKLOCK_SUCCESS", g_game.faint ? 0.16f : 0.42f); break;
     case LockGame::KICK: Sound("PICKLOCK_SUCCESS", 0.25f); break;
     case LockGame::STUCK: Sound("PICKLOCK_FAILURE"); break;
-    case LockGame::STAGE: Sound("PICKLOCK_SUCCESS"); Log("%d of %d done", g_game.done, g_game.setup.stages); break;
+    case LockGame::STAGE:
+      Sound("PICKLOCK_SUCCESS");
+      Log("%d of %d done", g_game.done, g_game.setup.stages);
+      break;
     case LockGame::BROKEN:
       Log("the pick broke, %d left", g_picks - 1);
       Break(mob, npc);
@@ -387,7 +424,11 @@ static void __fastcall Blit_h(void* view, void*) {
   // the first pictures load the textures
   static int pictures = 0;
   static double sum = 0, most = 0;
-  if (++pictures > 30) { const double ms = (b.QuadPart - a.QuadPart) * 1000.0 / f.QuadPart; sum += ms; most = std::max(most, ms); }
+  if (++pictures > 30) {
+    const double ms = (b.QuadPart - a.QuadPart) * 1000.0 / f.QuadPart;
+    sum += ms;
+    most = std::max(most, ms);
+  }
   if (pictures == 330) Log("drawing the lock takes %.2f ms, at most %.2f", sum / 300, most);
   ((zCView*)view)->BlitText();
 }
@@ -439,7 +480,8 @@ void __fastcall Render_h(void* self, void* edx) {
   if (screen && visible != shown) {
     shown = !shown;
     if (!g_view) PrepareView();
-    if (shown) screen->InsertItem(g_view); else screen->RemoveItem(g_view);
+    if (shown) screen->InsertItem(g_view);
+    else screen->RemoveItem(g_view);
   }
   if (shown) {
     g_view->ClrPrintwin();
@@ -448,29 +490,44 @@ void __fastcall Render_h(void* self, void* edx) {
     const Mode mode = g_game.setup.mode;
     const bool plain = mode == FEEL && !g_gothicLook;
     // code page 1250
-    static const char* const levels[2][3] = { { "Easy", "Medium", "Hard" }, { "\xA3" "atwa", "\x8Crednia", "Trudna" } };
+    static const char* const levels[2][3] = { { "Easy", "Medium", "Hard" },
+                                              { "\xA3"
+                                                "atwa",
+                                                "\x8Crednia", "Trudna" } };
     static const char* const help[2][4] = {
-      { "Mouse or A/D: pick, slowly to hear it click     W or action: turn the lock     S: leave", "Mouse or A/D: pick, slowly to hear it click     W or action: turn the ring     S: leave", "Mouse or A/D: choose a tumbler     W or action: kick it, again at the top to hold it     S: leave", "W/S or mouse: choose a plate     A/D: push it     Hold action: start again     S at the front: leave" },
-      { "Mysz lub A/D: wytrych, powoli us\xB3yszysz klik     W lub akcja: obr\xF3\xE6 zamek     S: odejd\x9F", "Mysz lub A/D: wytrych, powoli us\xB3yszysz klik     W lub akcja: obr\xF3\xE6 pier\x9C" "cie\xF1     S: odejd\x9F", "Mysz lub A/D: wyb\xF3r zapadki     W lub akcja: podbij, u g\xF3ry jeszcze raz, by zablokowa\xE6     S: odejd\x9F", "W/S lub mysz: wyb\xF3r p\xB3ytki     A/D: przesu\xF1     Przytrzymaj akcj\xEA: od nowa     S na pierwszej: odejd\x9F" } };
+      { "Mouse or A/D: pick, slowly to hear it click     W or action: turn the lock     S: leave",
+        "Mouse or A/D: pick, slowly to hear it click     W or action: turn the ring     S: leave",
+        "Mouse or A/D: choose a tumbler     W or action: kick it, again at the top to hold it     S: leave",
+        "W/S or mouse: choose a plate     A/D: push it     Hold action: start again     S at the front: leave" },
+      { "Mysz lub A/D: wytrych, powoli us\xB3yszysz klik     W lub akcja: obr\xF3\xE6 zamek     S: odejd\x9F",
+        "Mysz lub A/D: wytrych, powoli us\xB3yszysz klik     W lub akcja: obr\xF3\xE6 pier\x9C"
+        "cie\xF1     S: odejd\x9F",
+        "Mysz lub A/D: wyb\xF3r zapadki     W lub akcja: podbij, u g\xF3ry jeszcze raz, by zablokowa\xE6     S: odejd\x9F",
+        "W/S lub mysz: wyb\xF3r p\xB3ytki     A/D: przesu\xF1     Przytrzymaj akcj\xEA: od nowa     S na pierwszej: odejd\x9F" }
+    };
     const std::string keys = help[pl][mode];
     const int row = plain ? 6350 : 7500;
     // in a small window the text is wider than the screen: the first part gets a line of its own
     const size_t gap = keys.find("     ");
     zSTRING whole(keys.c_str());
-    if (g_view->FontSize(whole) > 6000) { Line(row - 280, keys.substr(0, gap), zCOLOR(230, 215, 180, alpha)); Line(row, keys.substr(gap + 5), zCOLOR(230, 215, 180, alpha)); }
-    else Line(row, keys, zCOLOR(230, 215, 180, alpha));
+    if (g_view->FontSize(whole) > 6000) {
+      Line(row - 280, keys.substr(0, gap), zCOLOR(230, 215, 180, alpha));
+      Line(row, keys.substr(gap + 5), zCOLOR(230, 215, 180, alpha));
+    } else Line(row, keys, zCOLOR(230, 215, 180, alpha));
     static const char* const names[2][4] = { { "simple", "solid", "masterly", "legendary" }, { "prosty", "solidny", "mistrzowski", "legendarny" } };
     static const zCOLOR colors[4] = { zCOLOR(150, 205, 140, 255), zCOLOR(235, 200, 110, 255), zCOLOR(235, 120, 90, 255), zCOLOR(200, 130, 255, 255) };
     zCOLOR shade = colors[g_level];
     shade.alpha = alpha;
     const std::string progress = g_game.setup.stages > 1 ? "  " + std::to_string(g_game.done) + "/" + std::to_string(g_game.setup.stages) : "";
     Line(plain ? 1050 : 200, std::string(pl ? "Zamek: " : "Lock: ") + names[pl][g_level] + progress, shade);
-    Line(plain ? 6650 : 7780, std::string(pl ? "Wytrychy: " : "Picks: ") + std::to_string(g_picks) + (pl ? "     Trudno\x9C\xE6: " : "     Difficulty: ") + levels[pl][g_difficulty], zCOLOR(170, 160, 140, alpha));
+    Line(plain ? 6650 : 7780,
+         std::string(pl ? "Wytrychy: " : "Picks: ") + std::to_string(g_picks) + (pl ? "     Trudno\x9C\xE6: " : "     Difficulty: ") + levels[pl][g_difficulty],
+         zCOLOR(170, 160, 140, alpha));
   }
   Hook_Render(self, edx);
 }
 
-} // namespace ENGINE
+}  // namespace ENGINE
 
 BOOL WINAPI DllMain(HMODULE, DWORD reason, LPVOID) {
   if (reason == DLL_PROCESS_ATTACH && GetGameVersion() != ENGINE_VERSION) return FALSE;

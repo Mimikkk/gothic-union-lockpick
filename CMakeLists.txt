@@ -15,7 +15,10 @@ add_subdirectory(deps/gothic-api)
 
 add_library(zLockpick SHARED src/Plugin.cpp src/Draw.cpp src/Skin.cpp src/Lock3D.cpp src/Test.cpp art/lock_${ENGINE}.rc)
 target_link_libraries(zLockpick PRIVATE gothic_api union_api_lib)
-target_compile_options(zLockpick PRIVATE /bigobj /W3 /wd4005 /wd4996 /utf-8)
+# The same warnings in all plugins, and none about the headers of Union (4740: their assembler). 4456 to 4459: a short name may hide another one.
+# cargo xtask build --strict makes errors of them
+option(STRICT "warnings are errors" OFF)
+target_compile_options(zLockpick PRIVATE /bigobj /W4 /wd4996 /wd4740 /wd4456 /wd4457 /wd4458 /wd4459 /utf-8 /external:I${CMAKE_CURRENT_SOURCE_DIR}/deps /external:W0 $<$<BOOL:${STRICT}>:/WX>)
 target_compile_definitions(zLockpick PRIVATE _CRT_SECURE_NO_WARNINGS)
 
 # the rules of the game without the engine: runs outside the game

@@ -59,12 +59,15 @@ struct LockSetup {
 };
 
 inline LockSetup MakeSetup(Mode mode, Difficulty d, int level, const Thief& thief) {
-  static constexpr float kRings[4] = { 12, 10, 8, 6 }, kFeel[4] = { 12, 9, 5, 3 }, kHover[4] = { 0.12f, 0.11f, 0.085f, 0.065f }, kWide[3] = { 1.3f, 1.0f, 0.75f }, kReach[3] = { 28, 18, 12 };
+  static constexpr float kRings[4] = { 12, 10, 8, 6 }, kFeel[4] = { 12, 9, 5, 3 }, kHover[4] = { 0.12f, 0.11f, 0.085f, 0.065f },
+                         kWide[3] = { 1.3f, 1.0f, 0.75f }, kReach[3] = { 28, 18, 12 };
   static constexpr int kRingsOf[4] = { 1, 2, 3, 5 }, kPinsOf[4] = { 2, 3, 4, 5 }, kMore[3] = { 1, 0, 0 };
   // a chest with several rings costs enough by itself
-  static constexpr int kDecoys[3][4] = { { 1, 2, 2, 3 }, { 2, 3, 4, 5 }, { 2, 3, 4, 4 } }, kDecoysOfRings[3][4] = { { 1, 1, 1, 1 }, { 2, 2, 2, 2 }, { 3, 3, 3, 3 } };
+  static constexpr int kDecoys[3][4] = { { 1, 2, 2, 3 }, { 2, 3, 4, 5 }, { 2, 3, 4, 4 } },
+                       kDecoysOfRings[3][4] = { { 1, 1, 1, 1 }, { 2, 2, 2, 2 }, { 3, 3, 3, 3 } };
   static constexpr float kMistakes[4][4] = { { 2, 2, 2, 2 }, { 2, 3, 3, 3 }, { 2, 2, 2, 2 }, { 2, 2, 2, 2 } };
-  static constexpr int kPlatesOf[4] = { 4, 5, 6, 7 }, kLinks[3][4] = { { 2, 3, 4, 6 }, { 3, 5, 7, 9 }, { 5, 7, 9, 11 } }, kAway[3][4] = { { 5, 7, 9, 11 }, { 8, 11, 14, 17 }, { 11, 14, 18, 22 } };
+  static constexpr int kPlatesOf[4] = { 4, 5, 6, 7 }, kLinks[3][4] = { { 2, 3, 4, 6 }, { 3, 5, 7, 9 }, { 5, 7, 9, 11 } },
+                       kAway[3][4] = { { 5, 7, 9, 11 }, { 8, 11, 14, 17 }, { 11, 14, 18, 22 } };
   static constexpr float kMissed[3] = { 0.2f, 0.3f, 0.4f };
   LockSetup s;
   s.mode = mode;
@@ -74,7 +77,8 @@ inline LockSetup MakeSetup(Mode mode, Difficulty d, int level, const Thief& thie
   // there is no ring to take away
   if (mode == FEEL) s.zone *= 1 + 0.3f * help;
   s.reach = kReach[d];
-  s.mistakes = std::max(1.0f, kMistakes[mode == ORIGINAL ? FEEL : mode][level] + kMore[d]) + (float)std::clamp(thief.tier, 0, 2) + std::clamp(thief.dexterity, 0.0f, 1.0f);
+  s.mistakes = std::max(1.0f, kMistakes[mode == ORIGINAL ? FEEL : mode][level] + kMore[d]) + (float)std::clamp(thief.tier, 0, 2) +
+               std::clamp(thief.dexterity, 0.0f, 1.0f);
   s.decoys = (mode == RINGS ? kDecoysOfRings : kDecoys)[d][level];
   s.hover = kHover[level] * kWide[d];
   s.missed = kMissed[d];
@@ -97,7 +101,12 @@ struct LockGame {
   // HINT: something clicked below the pick. KICK: a pin flies up. STAGE: one ring or pin is done
   enum Event { NOTHING, HINT, KICK, STUCK, STAGE, BROKEN, OPEN };
   enum PinState { DOWN, RISING, TOP, FALLING, SET };
-  struct Pin { PinState state = DOWN; float time = 0; int beat = 0; int rhythm[3] = {}; };
+  struct Pin {
+    PinState state = DOWN;
+    float time = 0;
+    int beat = 0;
+    int rhythm[3] = {};
+  };
 
   static constexpr float kFullTurn = 90.0f, kTurnSpeed = 170.0f, kReturnSpeed = 420.0f, kLeastTurn = 4.0f;
   // faster than this (degrees in a second) nothing is heard
@@ -178,12 +187,21 @@ struct LockGame {
   void BestPush(int& which, int& to) const {
     int q[kMostPlates];
     const int now = pushes[Number(plate)];
-    for (which = 0; which < setup.stages; which++) for (to = -1; to <= 1; to += 2) { std::copy(plate, plate + kMostPlates, q); if (Push(q, which, to) && pushes[Number(q)] < now) return; }
+    for (which = 0; which < setup.stages; which++)
+      for (to = -1; to <= 1; to += 2) {
+        std::copy(plate, plate + kMostPlates, q);
+        if (Push(q, which, to) && pushes[Number(q)] < now) return;
+      }
     which = 0;
   }
 
   // plates: how many pushes are left at least
-  void Restart() { if (setup.mode == PLATES) { std::copy(first, first + kMostPlates, plate); done = InMiddle(); } }
+  void Restart() {
+    if (setup.mode == PLATES) {
+      std::copy(first, first + kMostPlates, plate);
+      done = InMiddle();
+    }
+  }
   int Left() const { return pushes.empty() ? 0 : pushes[Number(plate)]; }
 
   // move: degrees. For plates: -1 to 1, as the keys are held, choose is a step to the back or to the front
@@ -207,7 +225,9 @@ private:
   std::vector<unsigned char> pushes;
 
   float Random() {
-    random ^= random << 13; random ^= random >> 17; random ^= random << 5;
+    random ^= random << 13;
+    random ^= random >> 17;
+    random ^= random << 5;
     return (random >> 8) / 16777216.0f;
   }
   // where the zones and the false clicks are, from one ring on
@@ -220,7 +240,10 @@ private:
       int left = 0, right = 0;
       for (int k = i + 1; k < s.stages && side[k] == side[i]; k++) (side[i] < 0 ? left : right)++;
       float low = -room + gap * left, high = room - gap * right;
-      if (s.mode == RINGS) { if (side[i] < 0) high = std::min(high, before - gap); else low = std::max(low, before + gap); }
+      if (s.mode == RINGS) {
+        if (side[i] < 0) high = std::min(high, before - gap);
+        else low = std::max(low, before + gap);
+      }
       if (low > high) low = high = std::clamp((low + high) / 2, -room, room);
       before = targets[i] = low + (high - low) * Random();
       // a decoy next to the zone would point at it
@@ -231,23 +254,36 @@ private:
           // how far it is from the zone and from the others
           float alone = std::fabs(place - targets[i]);
           for (int o = 0; o < q; o++) alone = std::min(alone, std::fabs(place - decoys[i][o]));
-          if (alone > best) { best = alone; decoys[i][q] = place; }
+          if (alone > best) {
+            best = alone;
+            decoys[i][q] = place;
+          }
           if (alone > s.zone * 2 + 18) break;
         }
       }
     }
   }
-  int InMiddle() const { int n = 0; for (int i = 0; i < setup.stages; i++) n += InPlace(i); return n; }
-  int Number(const int* p) const { int n = 0; for (int i = setup.stages - 1; i >= 0; i--) n = n * (2 * kEnd + 1) + p[i] + kEnd; return n; }
+  int InMiddle() const {
+    int n = 0;
+    for (int i = 0; i < setup.stages; i++) n += InPlace(i);
+    return n;
+  }
+  int Number(const int* p) const {
+    int n = 0;
+    for (int i = setup.stages - 1; i >= 0; i--) n = n * (2 * kEnd + 1) + p[i] + kEnd;
+    return n;
+  }
   // false: one of the plates that would move is at its end, and nothing moves
   bool Push(int* p, int which, int to) const {
-    for (int i = 0; i < setup.stages; i++) if (std::abs(p[i] + (i == which ? to : pulls[which][i] * to)) > kEnd) return false;
+    for (int i = 0; i < setup.stages; i++)
+      if (std::abs(p[i] + (i == which ? to : pulls[which][i] * to)) > kEnd) return false;
     for (int i = 0; i < setup.stages; i++) p[i] += i == which ? to : pulls[which][i] * to;
     return true;
   }
   void Link() {
     const int n = setup.stages;
-    for (auto& row : pulls) for (int& v : row) v = 0;
+    for (auto& row : pulls)
+      for (int& v : row) v = 0;
     // every plate moves at most two others, and two never pull each other: that would only be confusing
     for (int k = 0, tries = 0; k < setup.links && tries < 300; tries++) {
       const int a = (int)(Random() * n) % n, b = (int)(Random() * n) % n;
@@ -264,7 +300,10 @@ private:
     for (int i = 0; i < n; i++) all *= 2 * kEnd + 1;
     // Both numbers of a position change by the same amount with a push, wherever the plates are. In the second one every plate has four
     // bits with 1 to 7 in it, so that 0 and 8 stand out
-    struct Place { int number; unsigned bits; };
+    struct Place {
+      int number;
+      unsigned bits;
+    };
     std::vector<Place> row;
     row.reserve(all);
     // some links only allow short ways
@@ -274,7 +313,11 @@ private:
       for (int i = 0; i < n; i++) start.bits |= 4u << i * 4;
       for (int w = 0; w < n; w++) {
         Place s{};
-        for (int i = 0, seven = 1; i < n; i++, seven *= 2 * kEnd + 1) { const int d = i == w ? 1 : pulls[w][i]; s.number += d * seven; s.bits += (unsigned)d << i * 4; }
+        for (int i = 0, seven = 1; i < n; i++, seven *= 2 * kEnd + 1) {
+          const int d = i == w ? 1 : pulls[w][i];
+          s.number += d * seven;
+          s.bits += (unsigned)d << i * 4;
+        }
         step[w * 2] = s;
         step[w * 2 + 1] = { -s.number, 0u - s.bits };
       }
@@ -282,22 +325,35 @@ private:
       pushes.assign(all, 255);
       pushes[start.number] = 0;
       row.assign(1, start);
-      for (size_t i = 0; i < row.size(); i++) for (int k = 0; k < n * 2; k++) {
-        const Place next{ row[i].number + step[k].number, row[i].bits + step[k].bits };
-        if ((next.bits | (next.bits - (0x11111111u >> (8 - n) * 4))) & 0x88888888u) continue;
-        if (pushes[next.number] == 255) { pushes[next.number] = (unsigned char)(pushes[row[i].number] + 1); row.push_back(next); }
-      }
+      for (size_t i = 0; i < row.size(); i++)
+        for (int k = 0; k < n * 2; k++) {
+          const Place next{ row[i].number + step[k].number, row[i].bits + step[k].bits };
+          if ((next.bits | (next.bits - (0x11111111u >> (8 - n) * 4))) & 0x88888888u) continue;
+          if (pushes[next.number] == 255) {
+            pushes[next.number] = (unsigned char)(pushes[row[i].number] + 1);
+            row.push_back(next);
+          }
+        }
       if (pushes[row.back().number] >= setup.away) break;
     }
-    auto read = [&](int number) { for (int i = 0; i < n; i++) { p[i] = number % (2 * kEnd + 1) - kEnd; number /= 2 * kEnd + 1; } };
+    auto read = [&](int number) {
+      for (int i = 0; i < n; i++) {
+        p[i] = number % (2 * kEnd + 1) - kEnd;
+        number /= 2 * kEnd + 1;
+      }
+    };
     // the list is sorted by the number of pushes. The start is one of those that are as far away as the lock wants, with few plates in the middle
     const int away = std::min(setup.away, (int)pushes[row.back().number]);
-    const auto from = std::lower_bound(row.begin(), row.end(), away, [&](const Place& a, int d) { return pushes[a.number] < d; }), to = std::upper_bound(row.begin(), row.end(), away, [&](int d, const Place& a) { return d < pushes[a.number]; });
+    const auto from = std::lower_bound(row.begin(), row.end(), away, [&](const Place& a, int d) { return pushes[a.number] < d; }),
+               to = std::upper_bound(row.begin(), row.end(), away, [&](int d, const Place& a) { return d < pushes[a.number]; });
     int least = n + 1;
     for (int k = 0; k < 40 && least; k++) {
       read((from + (int)(Random() * (to - from)))->number);
       const int middle = (int)std::count(p, p + n, 0);
-      if (middle < least) { least = middle; std::copy(p, p + kMostPlates, first); }
+      if (middle < least) {
+        least = middle;
+        std::copy(p, p + kMostPlates, first);
+      }
     }
     std::copy(first, first + kMostPlates, plate);
     done = InMiddle();
@@ -337,7 +393,11 @@ private:
   void Loosen() {
     if (done <= 0 || setup.mode == PLATES) return;
     done--;
-    if (setup.mode == TUMBLERS) { Pin& p = pins[order[done]]; p.state = FALLING; p.time = 0; }
+    if (setup.mode == TUMBLERS) {
+      Pin& p = pins[order[done]];
+      p.state = FALLING;
+      p.time = 0;
+    }
   }
   Event Break() {
     Loosen();
@@ -358,7 +418,12 @@ private:
       for (int i = 0; i <= setup.decoys; i++) {
         const float off = std::fabs(pick - (i ? decoys[done][i - 1] : Target()));
         if (heard == i && off > setup.zone * 1.3f + 1) heard = -1;
-        if (heard != i && off < std::max(1.0f, setup.zone * 0.7f) && speed > 0 && speed < kQuiet) { heard = i; faint = i > 0; tremble = faint ? 0.5f : 1.0f; return HINT; }
+        if (heard != i && off < std::max(1.0f, setup.zone * 0.7f) && speed > 0 && speed < kQuiet) {
+          heard = i;
+          faint = i > 0;
+          tremble = faint ? 0.5f : 1.0f;
+          return HINT;
+        }
       }
       return NOTHING;
     }
@@ -373,7 +438,10 @@ private:
       waiting = true;
       return STAGE;
     }
-    if (!stuck) { stuck = true; return Mistake(); }
+    if (!stuck) {
+      stuck = true;
+      return Mistake();
+    }
     if ((pushed += seconds) > kPatience && (wear += seconds / (0.6f * setup.mistakes)) >= 1) return Break();
     return NOTHING;
   }
@@ -385,9 +453,19 @@ private:
       Pin& p = pins[i];
       p.time += seconds;
       const int speed = p.rhythm[p.beat];
-      if (p.state == RISING && p.time >= kRise[speed]) { p.time -= kRise[speed]; p.state = TOP; }
-      if (p.state == TOP && p.time >= setup.hover * kStay[speed]) { p.time = 0; p.state = FALLING; missed = true; }
-      if (p.state == FALLING && p.time >= kFall) { p.state = DOWN; p.beat = (p.beat + 1) % 3; }
+      if (p.state == RISING && p.time >= kRise[speed]) {
+        p.time -= kRise[speed];
+        p.state = TOP;
+      }
+      if (p.state == TOP && p.time >= setup.hover * kStay[speed]) {
+        p.time = 0;
+        p.state = FALLING;
+        missed = true;
+      }
+      if (p.state == FALLING && p.time >= kFall) {
+        p.state = DOWN;
+        p.beat = (p.beat + 1) % 3;
+      }
       moving = moving || p.state == RISING || p.state == TOP;
     }
     // the pick stays below a pin that is in the air
@@ -395,7 +473,11 @@ private:
     if (missed && (wear += setup.missed / setup.mistakes) > 0.95f) return Break();
     if (!pressed) return NOTHING;
     Pin& p = pins[PinAt()];
-    if (p.state == DOWN) { p.state = RISING; p.time = 0; return KICK; }
+    if (p.state == DOWN) {
+      p.state = RISING;
+      p.time = 0;
+      return KICK;
+    }
     // nobody sees the last moment before the top
     if (p.state == TOP || (p.state == RISING && kRise[p.rhythm[p.beat]] - p.time < 0.045f)) {
       p.state = SET;
